@@ -1,67 +1,39 @@
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
-using System.Security.Cryptography;
-using System.Text;
-using LazyTap.Agent;
+namespace LazyTap.Agent;
 
-Console.OutputEncoding = Encoding.UTF8;
-Console.Title = "LazyTap Agent";
-
-// A fresh random PIN every time the agent starts.
-var pin = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
-
-Console.ForegroundColor = ConsoleColor.Magenta;
-Console.WriteLine();
-Console.WriteLine("  LazyTap Agent v0.1  -  Stay lazy. Tap it.");
-Console.ResetColor();
-Console.WriteLine();
-Console.WriteLine("  In the LazyTap app on your phone, enter:");
-Console.WriteLine();
-
-var addresses = LocalIPv4Addresses().ToList();
-if (addresses.Count == 0)
+internal static class Program
 {
-    Console.WriteLine("    PC IP : (no network found - connect to Wi-Fi)");
+    [STAThread]
+    private static int Main()
+    {
+        // Only one agent per Windows user.
+        using var mutex = new Mutex(initiallyOwned: true, @"Local\LazyTapAgent", out var isFirstInstance);
+        if (!isFirstInstance)
+        {
+            MessageBox.Show(
+                "LazyTap Agent is already running.\nLook for the LazyTap icon in the system tray (bottom-right, near the clock).",
+                "LazyTap", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return 0;
+        }
+
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        Application.ThreadException += (_, e) => Log.Error($"UI error: {e.Exception}");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error($"Fatal: {e.ExceptionObject}");
+
+        Log.Info("LazyTap Agent v0.2 starting.");
+        try
+        {
+            Application.Run(new TrayApp());
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Couldn't start: {ex}");
+            MessageBox.Show($"LazyTap Agent couldn't start:\n\n{ex.Message}", "LazyTap",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+        Log.Info("LazyTap Agent stopped.");
+        return 0;
+    }
 }
-foreach (var (adapter, ip) in addresses)
-{
-    Console.ForegroundColor = ConsoleColor.Cyan;
-    Console.Write($"    PC IP : {ip}");
-    Console.ResetColor();
-    Console.WriteLine($"   ({adapter})");
-}
-
-Console.ForegroundColor = ConsoleColor.Cyan;
-Console.WriteLine($"    PIN   : {pin[..3]} {pin[3..]}");
-Console.ResetColor();
-Console.WriteLine();
-Console.WriteLine("  Phone and PC must be on the same Wi-Fi. Press Ctrl+C to stop.");
-Console.WriteLine();
-
-using var cts = new CancellationTokenSource();
-Console.CancelKeyPress += (_, e) =>
-{
-    e.Cancel = true;
-    cts.Cancel();
-};
-
-try
-{
-    await new AgentServer(pin).RunAsync(cts.Token);
-}
-catch (SocketException ex) when (ex.SocketErrorCode == SocketError.AddressAlreadyInUse)
-{
-    Log.Error($"Port {AgentServer.TcpPort} or {AgentServer.UdpPort} is already in use. Is another LazyTap Agent running?");
-    return 1;
-}
-
-Log.Info("Agent stopped.");
-return 0;
-
-static IEnumerable<(string Adapter, string Ip)> LocalIPv4Addresses() =>
-    NetworkInterface.GetAllNetworkInterfaces()
-        .Where(n => n.OperationalStatus == OperationalStatus.Up
-                    && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel))
-        .SelectMany(n => n.GetIPProperties().UnicastAddresses
-            .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
-            .Select(a => (n.Name, a.Address.ToString())));

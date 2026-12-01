@@ -1,5 +1,6 @@
 package com.bigyancodes.lazytap
 
+import android.content.Context
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -12,15 +13,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bigyancodes.lazytap.data.PairingStore
 import com.bigyancodes.lazytap.net.ConnectionState
 import com.bigyancodes.lazytap.net.LazyTapClient
-import com.bigyancodes.lazytap.ui.ConnectScreen
+import com.bigyancodes.lazytap.ui.HomeScreen
 import com.bigyancodes.lazytap.ui.RemoteScreen
 import com.bigyancodes.lazytap.ui.theme.LazyTapTheme
 
-/** One client for the whole app, so the connection survives screen rotation. */
+/** App-wide singletons, so the connection survives screen rotation. */
 object LazyTap {
     val client: LazyTapClient by lazy { LazyTapClient() }
+
+    /** Set after the first automatic connection attempt of this app launch. */
+    @Volatile
+    var autoConnectDone = false
+
+    @Volatile
+    private var store: PairingStore? = null
+
+    fun store(context: Context): PairingStore =
+        store ?: synchronized(this) {
+            store ?: PairingStore(context.applicationContext).also { store = it }
+        }
 }
 
 class MainActivity : ComponentActivity() {
@@ -28,9 +42,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val store = LazyTap.store(this)
         setContent {
             LazyTapTheme {
-                LazyTapApp(LazyTap.client)
+                LazyTapApp(LazyTap.client, store)
             }
         }
     }
@@ -57,12 +72,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun LazyTapApp(client: LazyTapClient) {
+fun LazyTapApp(client: LazyTapClient, store: PairingStore) {
     val state by client.state.collectAsStateWithLifecycle()
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (val current = state) {
             is ConnectionState.Connected -> RemoteScreen(client, current)
-            else -> ConnectScreen(client, current)
+            else -> HomeScreen(client, store, current)
         }
     }
 }

@@ -176,42 +176,6 @@ private fun RowScope.MouseButton(client: LazyTapClient, label: String, button: S
     }
 }
 
-// ---------- Media ----------
-
-@Composable
-private fun MediaTab(client: LazyTapClient) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-    ) {
-        SectionTitle("Playback")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigButton("⏮", "Previous") { client.command("MEDIA PREV") }
-            BigButton("⏯", "Play / Pause", primary = true) { client.command("MEDIA PLAYPAUSE") }
-            BigButton("⏭", "Next") { client.command("MEDIA NEXT") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigButton("⏪", "Seek back") { client.command("KEY LEFT") }
-            BigButton("⛶", "Fullscreen") { client.command("KEY F") }
-            BigButton("⏩", "Seek forward") { client.command("KEY RIGHT") }
-        }
-
-        SectionTitle("Volume")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigButton("🔉", "Down") { client.command("VOL DOWN") }
-            BigButton("🔇", "Mute") { client.command("VOL MUTE") }
-            BigButton("🔊", "Up") { client.command("VOL UP") }
-        }
-
-        Text(
-            "Tip: your phone's volume buttons also change the PC volume.\n" +
-                "Seek and fullscreen use arrow keys and F, which work in YouTube, VLC and most players.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 // ---------- Keys ----------
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -1,5 +1,19 @@
 @echo off
-REM Double-click to start the LazyTap Agent (needs the .NET 10 SDK).
+REM Builds and starts LazyTap Agent (needs the .NET 10 SDK). It appears in the system tray.
 cd /d "%~dp0LazyTap.Agent"
-dotnet run -c Release
-pause
+
+REM Close any LazyTap Agent that's already running (old v0.1 console or the tray app),
+REM otherwise Windows won't let the build replace LazyTapAgent.exe.
+taskkill /im LazyTapAgent.exe /f >nul 2>&1
+timeout /t 1 >nul
+
+dotnet build -c Release --nologo -v q
+if errorlevel 1 (
+  echo.
+  echo Build failed - copy the errors above and send them to Claude.
+  pause
+  exit /b 1
+)
+start "" "bin\Release\net10.0-windows10.0.19041.0\LazyTapAgent.exe"
+echo LazyTap Agent started - look for the purple icon near the clock.
+timeout /t 3 >nul

@@ -13,6 +13,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.LazyTap">
 
+        <!-- Download the QR scanner module when the app is installed, not on first scan. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
