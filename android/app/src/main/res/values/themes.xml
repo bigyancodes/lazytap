@@ -1,0 +1,6 @@
+<resources>
+    <!-- Compose draws the real UI; this only covers the brief moment before it appears. -->
+    <style name="Theme.LazyTap" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>
