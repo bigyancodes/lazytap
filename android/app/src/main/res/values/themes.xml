@@ -3,4 +3,9 @@
     <style name="Theme.LazyTap" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
     </style>
+
+    <!-- The share target has no screen: it only shows a short toast. -->
+    <style name="Theme.LazyTap.Invisible" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

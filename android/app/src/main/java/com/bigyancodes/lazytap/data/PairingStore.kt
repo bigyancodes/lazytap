@@ -34,6 +34,12 @@ class PairingStore(context: Context) {
         })
     }
 
+    /** Remembers which Bluetooth device is this PC, so it's tried first next time. */
+    @Synchronized
+    fun rememberBluetooth(fingerprint: String, address: String) {
+        write(all().map { pc -> if (pc.fingerprint == fingerprint) pc.copy(bluetoothAddress = address) else pc })
+    }
+
     private fun write(pcs: List<PairedPc>) {
         val array = JSONArray()
         pcs.forEach { array.put(toJson(it)) }
@@ -47,6 +53,7 @@ class PairingStore(context: Context) {
         put("port", pc.port)
         put("deviceId", pc.deviceId)
         put("deviceKey", KeyCipher.encrypt(pc.deviceKey))
+        pc.bluetoothAddress?.let { put("bluetooth", it) }
     }
 
     private fun fromJson(json: JSONObject): PairedPc? {
@@ -59,6 +66,7 @@ class PairingStore(context: Context) {
             port = json.getInt("port"),
             deviceId = json.getString("deviceId"),
             deviceKey = key,
+            bluetoothAddress = json.optString("bluetooth").ifEmpty { null },
         )
     }
 

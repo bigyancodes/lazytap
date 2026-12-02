@@ -3,10 +3,12 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using Windows.Networking.Sockets;
 
 namespace LazyTap.Agent;
 
@@ -20,14 +22,17 @@ internal sealed class Session
 
     public required string DeviceId { get; init; }
     public required string DeviceName { get; init; }
-    public required IPAddress Address { get; init; }
-    public required TcpClient Client { get; init; }
+    /// <summary>Phone's IP for UDP motion; null over Bluetooth (motion goes over the stream instead).</summary>
+    public required IPAddress? Address { get; init; }
+
+    /// <summary>Drops the connection (used when the phone is removed in "Paired phones").</summary>
+    public required Action Close { get; init; }
     public uint LastSequence { get; set; }
 }
 
 /// <summary>
-/// TLS server for pairing + commands (TCP 47800), signed motion packets (UDP 47801)
-/// and LAN discovery (UDP 47802). Protocol: docs/protocol-v2.md
+/// TLS server for pairing + commands (TCP 47800), signed motion packets (UDP 47801),
+/// LAN discovery (UDP 47802) and Bluetooth (RFCOMM). Protocol: docs/protocol-v2.md
 /// </summary>
 internal sealed class AgentServer
 {
@@ -74,6 +79,10 @@ internal sealed class AgentServer
         var discoveryLoop = Task.Run(() => AnswerDiscoveryAsync(discovery, ct), CancellationToken.None);
         var stateLoop = Task.Run(() => _monitor.RunAsync(ct), CancellationToken.None);
 
+        using var bluetooth = new BluetoothServer();
+        if (await bluetooth.StartAsync(socket => Task.Run(() => HandleBluetoothAsync(socket, ct), CancellationToken.None)))
+            Log.Ok("Bluetooth is on: paired phones can also connect without Wi-Fi.");
+
         Log.Ok($"Listening on TCP {TcpPort}, UDP {UdpPort} and {DiscoveryPort}. Fingerprint {_identity.Fingerprint[..16]}…");
 
         try
@@ -97,13 +106,11 @@ internal sealed class AgentServer
         }
     }
 
-    // ---------- TCP: TLS, pairing, authentication, commands ----------
+    // ---------- TCP (TLS) and Bluetooth connections ----------
 
     private async Task HandleClientAsync(TcpClient client, CancellationToken ct)
     {
         var remote = Normalize(((IPEndPoint)client.Client.RemoteEndPoint!).Address);
-        Session? session = null;
-
         try
         {
             client.NoDelay = true;
@@ -121,78 +128,7 @@ internal sealed class AgentServer
                 }, handshake.Token);
             }
 
-            using var reader = new StreamReader(tls, Utf8NoBom);
-            using var writer = new StreamWriter(tls, Utf8NoBom) { AutoFlush = true, NewLine = "\n" };
-
-            string? firstLine;
-            using (var hello = CancellationTokenSource.CreateLinkedTokenSource(ct))
-            {
-                hello.CancelAfter(HandshakeTimeout);
-                firstLine = await reader.ReadLineAsync(hello.Token);
-            }
-            if (firstLine is null) return;
-
-            var device = await AuthenticateAsync(firstLine, writer, remote);
-            if (device is null) return;
-
-            session = new Session
-            {
-                Id = NewSessionId(),
-                Key = RandomNumberGenerator.GetBytes(32),
-                DeviceId = device.Value.Id,
-                DeviceName = device.Value.Name,
-                Address = remote,
-                Client = client,
-            };
-            _sessions[session.Id] = session;
-
-            // Replies and pushed state can be written at the same time, so writes take turns.
-            using var writeLock = new SemaphoreSlim(1, 1);
-            async Task SendAsync(string text)
-            {
-                await writeLock.WaitAsync(ct);
-                try
-                {
-                    await writer.WriteLineAsync(text);
-                }
-                finally
-                {
-                    writeLock.Release();
-                }
-            }
-
-            await SendAsync(
-                $"WELCOME {session.Id:X8} {Convert.ToHexString(session.Key)} {Util.ToBase64(Environment.MachineName)}");
-            Log.Ok($"Connected: {session.DeviceName} ({remote})");
-            ConnectionChanged?.Invoke(session.DeviceName, true);
-
-            using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            Task? pusher = null;
-            try
-            {
-                while (!ct.IsCancellationRequested)
-                {
-                    var line = await reader.ReadLineAsync(ct);
-                    if (line is null) break;
-                    if (line.Length == 0) continue;
-
-                    if (line == "SUBSCRIBE")
-                    {
-                        // The phone wants live now-playing / volume / brightness updates.
-                        pusher ??= PushStateAsync(SendAsync, sessionCts.Token);
-                        _monitor.Wake();
-                        continue;
-                    }
-
-                    var reply = await _commands.HandleAsync(line);
-                    if (reply is not null) await SendAsync(reply);
-                }
-            }
-            finally
-            {
-                sessionCts.Cancel();
-                if (pusher is not null) await pusher;
-            }
+            await RunSessionAsync(tls, remote.ToString(), remote, client.Close, bluetooth: false, ct);
         }
         catch (AuthenticationException ex)
         {
@@ -208,13 +144,119 @@ internal sealed class AgentServer
         }
         finally
         {
-            if (session is not null)
-            {
-                _sessions.TryRemove(session.Id, out _);
-                Log.Info($"Disconnected: {session.DeviceName} ({remote})");
-                ConnectionChanged?.Invoke(session.DeviceName, false);
-            }
             client.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A phone connected over Bluetooth. The link is already encrypted by Bluetooth pairing
+    /// (the listener requires an authenticated, encrypted link), so no TLS on top.
+    /// </summary>
+    private async Task HandleBluetoothAsync(StreamSocket socket, CancellationToken ct)
+    {
+        var label = $"Bluetooth: {socket.Information.RemoteHostName?.DisplayName ?? "phone"}";
+        try
+        {
+            using var stream = new DuplexStream(
+                socket.InputStream.AsStreamForRead(0),
+                socket.OutputStream.AsStreamForWrite(0));
+            await RunSessionAsync(stream, label, udpAddress: null, socket.Dispose, bluetooth: true, ct);
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or COMException)
+        {
+            // Connection dropped.
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Unexpected Bluetooth error ({label}): {ex}");
+        }
+        finally
+        {
+            socket.Dispose();
+        }
+    }
+
+    /// <summary>Login + command loop, shared by Wi-Fi (TLS) and Bluetooth connections.</summary>
+    private async Task RunSessionAsync(
+        Stream stream, string label, IPAddress? udpAddress, Action close, bool bluetooth, CancellationToken ct)
+    {
+        using var reader = new StreamReader(stream, Utf8NoBom, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+        using var writer = new StreamWriter(stream, Utf8NoBom, bufferSize: 4096, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
+
+        // Replies and pushed state can be written at the same time, so writes take turns.
+        using var writeLock = new SemaphoreSlim(1, 1);
+        async Task SendAsync(string text)
+        {
+            await writeLock.WaitAsync(ct);
+            try
+            {
+                await writer.WriteLineAsync(text);
+            }
+            finally
+            {
+                writeLock.Release();
+            }
+        }
+
+        // Over Bluetooth the phone may try several paired PCs, so say who we are first.
+        if (bluetooth) await SendAsync($"LTPC {_identity.Fingerprint} {Util.ToBase64(Environment.MachineName)}");
+
+        string? firstLine;
+        using (var hello = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            hello.CancelAfter(HandshakeTimeout);
+            firstLine = await reader.ReadLineAsync(hello.Token);
+        }
+        if (firstLine is null) return;
+
+        var device = await AuthenticateAsync(firstLine, SendAsync, label);
+        if (device is null) return;
+
+        var session = new Session
+        {
+            Id = NewSessionId(),
+            Key = RandomNumberGenerator.GetBytes(32),
+            DeviceId = device.Value.Id,
+            DeviceName = device.Value.Name,
+            Address = udpAddress,
+            Close = close,
+        };
+        _sessions[session.Id] = session;
+
+        using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        Task? pusher = null;
+        try
+        {
+            await SendAsync(
+                $"WELCOME {session.Id:X8} {Convert.ToHexString(session.Key)} {Util.ToBase64(Environment.MachineName)}");
+            Log.Ok($"Connected: {session.DeviceName} ({label})");
+            ConnectionChanged?.Invoke(session.DeviceName, true);
+
+            while (!ct.IsCancellationRequested)
+            {
+                var line = await reader.ReadLineAsync(ct);
+                if (line is null) break;
+                if (line.Length == 0) continue;
+
+                if (line == "SUBSCRIBE")
+                {
+                    // The phone wants live now-playing / volume / brightness updates.
+                    pusher ??= PushStateAsync(SendAsync, sessionCts.Token);
+                    _monitor.Wake();
+                    continue;
+                }
+
+                var reply = await _commands.HandleAsync(line);
+                if (reply is not null) await SendAsync(reply);
+            }
+        }
+        finally
+        {
+            sessionCts.Cancel();
+            if (pusher is not null) await pusher;
+            _sessions.TryRemove(session.Id, out _);
+            Log.Info($"Disconnected: {session.DeviceName} ({label})");
+            ConnectionChanged?.Invoke(session.DeviceName, false);
         }
     }
 
@@ -251,18 +293,18 @@ internal sealed class AgentServer
     }
 
     /// <summary>Handles "PAIR LT2 …" or "AUTH LT2 …". Returns the device, or null after sending DENIED.</summary>
-    private async Task<(string Id, string Name)?> AuthenticateAsync(string line, StreamWriter writer, IPAddress remote)
+    private async Task<(string Id, string Name)?> AuthenticateAsync(string line, Func<string, Task> send, string remote)
     {
         var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 4 || parts[1] != Protocol)
         {
-            await DenyAsync(writer, remote, "This app version isn't supported. Update LazyTap on your phone and PC.");
+            await DenyAsync(send, remote, "This app version isn't supported. Update LazyTap on your phone and PC.");
             return null;
         }
 
         if (IsLockedOut())
         {
-            await DenyAsync(writer, remote, "Too many failed attempts. Wait a minute and try again.");
+            await DenyAsync(send, remote, "Too many failed attempts. Wait a minute and try again.");
             return null;
         }
 
@@ -273,7 +315,7 @@ internal sealed class AgentServer
                 if (!_pairing.TryConsume(parts[2]))
                 {
                     RecordFailure();
-                    await DenyAsync(writer, remote,
+                    await DenyAsync(send, remote,
                         "This pairing code has expired or was already used. On the PC, open Pair new phone and scan again.");
                     return null;
                 }
@@ -281,7 +323,7 @@ internal sealed class AgentServer
                 ResetFailures();
                 var name = Util.FromBase64(parts[3]) ?? "Phone";
                 var (id, key) = _devices.Add(name);
-                await writer.WriteLineAsync($"PAIRED {id} {key}");
+                await send($"PAIRED {id} {key}");
                 Log.Ok($"Paired a new phone: {name} ({remote})");
                 _pairing.NotifyPaired(name);
                 return (id, name);
@@ -293,7 +335,7 @@ internal sealed class AgentServer
                 if (device is null)
                 {
                     RecordFailure();
-                    await DenyAsync(writer, remote, "This phone isn't paired with this PC any more. Pair it again.");
+                    await DenyAsync(send, remote, "This phone isn't paired with this PC any more. Pair it again.");
                     return null;
                 }
 
@@ -302,15 +344,15 @@ internal sealed class AgentServer
             }
 
             default:
-                await DenyAsync(writer, remote, "This app version isn't supported. Update LazyTap on your phone and PC.");
+                await DenyAsync(send, remote, "This app version isn't supported. Update LazyTap on your phone and PC.");
                 return null;
         }
     }
 
-    private static async Task DenyAsync(StreamWriter writer, IPAddress remote, string reason)
+    private static async Task DenyAsync(Func<string, Task> send, string remote, string reason)
     {
         Log.Warn($"Refused {remote}: {reason}");
-        await writer.WriteLineAsync($"DENIED {reason}");
+        await send($"DENIED {reason}");
     }
 
     private bool IsLockedOut()
@@ -351,7 +393,7 @@ internal sealed class AgentServer
         {
             if (stillPaired.Contains(session.DeviceId)) continue;
             Log.Info($"Removed {session.DeviceName}; closing its connection.");
-            session.Client.Close();
+            session.Close();
         }
     }
 
@@ -381,7 +423,7 @@ internal sealed class AgentServer
 
         var sessionId = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(4, 4));
         if (!_sessions.TryGetValue(sessionId, out var session)) return;
-        if (!session.Address.Equals(sender)) return;
+        if (session.Address is null || !session.Address.Equals(sender)) return;
 
         var expected = HMACSHA256.HashData(session.Key, data.AsSpan(0, 16));
         if (!CryptographicOperations.FixedTimeEquals(expected.AsSpan(0, 16), data.AsSpan(16, 16))) return;

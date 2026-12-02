@@ -45,7 +45,7 @@ internal sealed class TrayApp : ApplicationContext
 
         _tray = new NotifyIcon
         {
-            Icon = AppIcon.Get(),
+            Icon = AppIcon.Tray(),
             Text = "LazyTap Agent",
             ContextMenuStrip = menu,
             Visible = true,

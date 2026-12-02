@@ -2,6 +2,7 @@ package com.bigyancodes.lazytap.ui
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,9 +37,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bigyancodes.lazytap.LazyTap
+import com.bigyancodes.lazytap.R
 import com.bigyancodes.lazytap.data.PairedPc
 import com.bigyancodes.lazytap.data.PairingStore
 import com.bigyancodes.lazytap.net.ConnectionState
@@ -52,7 +55,13 @@ private const val NOT_A_LAZYTAP_CODE =
     "That isn't a LazyTap pairing code. On your PC, right-click the LazyTap tray icon → Pair new phone."
 
 @Composable
-fun HomeScreen(client: LazyTapClient, store: PairingStore, state: ConnectionState) {
+fun HomeScreen(
+    client: LazyTapClient,
+    store: PairingStore,
+    state: ConnectionState,
+    onOpenBluetooth: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val context = LocalContext.current
     var pcs by remember { mutableStateOf(store.all()) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -93,17 +102,30 @@ fun HomeScreen(client: LazyTapClient, store: PairingStore, state: ConnectionStat
             .padding(24.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        Text(
-            text = "LazyTap",
-            style = MaterialTheme.typography.displayMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            text = "Stay lazy. Tap it.",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(R.drawable.lt_logo_mark),
+                contentDescription = null,
+                modifier = Modifier.size(64.dp),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "LazyTap",
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = "Stay lazy. Tap it.",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            TextButton(onClick = onOpenSettings) {
+                Text("⚙", style = MaterialTheme.typography.headlineSmall)
+            }
+        }
         Spacer(Modifier.height(32.dp))
 
         // ----- Status -----
@@ -178,8 +200,28 @@ fun HomeScreen(client: LazyTapClient, store: PairingStore, state: ConnectionStat
         }
 
         Spacer(Modifier.height(24.dp))
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("No LazyTap on that computer?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Use your phone as a Bluetooth keyboard, mouse and media remote on any PC, Mac or TV. Nothing to install.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(onClick = onOpenBluetooth, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text("Bluetooth mode")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
         Text(
-            "🔒 Everything stays on your Wi-Fi and is encrypted. No account, no cloud.",
+            "🔒 Everything stays on your Wi-Fi or Bluetooth and is encrypted. No account, no cloud.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterHorizontally),

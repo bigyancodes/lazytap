@@ -11,26 +11,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-private val LazyPurple = Color(0xFF6C4DF6)
-private val LazyPurpleLight = Color(0xFFB4A5FF)
+/** Brand colours from the LazyTap logo. */
+val LazyPurple = Color(0xFF8A16F0)
+val LazyInk = Color(0xFF1D0548)
+val LazyLavender = Color(0xFFF1EBFD)
+private val LazyPurpleLight = Color(0xFFC79BFF)
 private val LazyMint = Color(0xFF3DDBB4)
 
 private val DarkColors = darkColorScheme(
     primary = LazyPurpleLight,
-    onPrimary = Color(0xFF22125F),
-    primaryContainer = Color(0xFF3B2A99),
+    onPrimary = Color(0xFF3A0070),
+    primaryContainer = Color(0xFF5A10A8),
+    onPrimaryContainer = Color(0xFFF1E4FF),
     secondary = LazyMint,
-    background = Color(0xFF121018),
-    surface = Color(0xFF121018),
-    surfaceVariant = Color(0xFF26222F),
+    background = Color(0xFF120B1E),
+    surface = Color(0xFF120B1E),
+    surfaceVariant = Color(0xFF241A35),
+    onSurfaceVariant = Color(0xFFCFC2E3),
 )
 
 private val LightColors = lightColorScheme(
     primary = LazyPurple,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE6DEFF),
+    primaryContainer = Color(0xFFEEDCFF),
+    onPrimaryContainer = Color(0xFF2C0055),
     secondary = Color(0xFF00876B),
-    surfaceVariant = Color(0xFFECE7F4),
+    background = Color(0xFFFCFAFF),
+    surface = Color(0xFFFCFAFF),
+    onBackground = LazyInk,
+    onSurface = LazyInk,
+    surfaceVariant = LazyLavender,
 )
 
 @Composable

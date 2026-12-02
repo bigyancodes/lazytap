@@ -36,6 +36,11 @@ internal sealed class StateMonitor
 
     public MediaService Media { get; } = new();
 
+    /// <summary>"Sleep / shut down in N minutes" set from the phone.</summary>
+    public PowerTimer SleepTimer { get; } = new();
+
+    public StateMonitor() => SleepTimer.Changed += Wake;
+
     public (int Version, string Json, string? ArtId, byte[]? Art) Snapshot()
     {
         lock (_gate) return (_version, _json, _artId, _art);
@@ -147,8 +152,19 @@ internal sealed class StateMonitor
             };
         var volumeJson = audio is null ? null : new { level = audio.Value.Level, muted = audio.Value.Muted };
         var brightnessJson = new { supported = _brightnessSupported, level = _brightness };
+        var timer = SleepTimer.Current;
+        // Absolute time (Unix ms), so every phone can count down on its own.
+        var timerJson = timer is null
+            ? null
+            : new { action = timer.Value.Action, endsAtMs = timer.Value.EndsAt.ToUnixTimeMilliseconds() };
 
-        var json = JsonSerializer.Serialize(new { media = mediaJson, volume = volumeJson, brightness = brightnessJson });
+        var json = JsonSerializer.Serialize(new
+        {
+            media = mediaJson,
+            volume = volumeJson,
+            brightness = brightnessJson,
+            timer = timerJson,
+        });
 
         // Normal playback moves the position every tick; the phone animates that itself.
         // So only publish when something else changed, or the position jumped (seek / new track).
@@ -158,6 +174,7 @@ internal sealed class StateMonitor
             artId,
             volume = volumeJson,
             brightness = brightnessJson,
+            timer = timerJson,
         });
         var now = Environment.TickCount64;
         var jumped = false;

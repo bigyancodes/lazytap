@@ -1,4 +1,15 @@
 <resources>
-    <color name="ic_launcher_background">#6C4DF6</color>
-    <color name="window_background">#121018</color>
+    <!-- LazyTap brand -->
+    <color name="lazy_purple">#8A16F0</color>
+    <color name="lazy_ink">#1D0548</color>
+    <color name="lazy_lavender">#F1EBFD</color>
+
+    <color name="ic_launcher_background">#F1EBFD</color>
+    <color name="window_background">#120B1E</color>
+
+    <!-- Home-screen widget -->
+    <color name="widget_background">#F2120B1E</color>
+    <color name="widget_button">#2E2442</color>
+    <color name="widget_text">#FFFFFF</color>
+    <color name="widget_subtext">#B9A9D9</color>
 </resources>

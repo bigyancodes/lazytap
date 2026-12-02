@@ -11,12 +11,20 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LazyTap.Agent</RootNamespace>
     <AssemblyName>LazyTapAgent</AssemblyName>
-    <Version>0.3.0</Version>
+    <Version>0.6.0</Version>
     <Product>LazyTap Agent</Product>
+    <!-- The LazyTap logo for LazyTapAgent.exe in Explorer and the taskbar. -->
+    <ApplicationIcon>Assets\lazytap.ico</ApplicationIcon>
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- Lets the project build on non-Windows machines (CI); it still only runs on Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Logo for the tray icon and windows (loaded by AppIcon.cs) -->
+    <EmbeddedResource Include="Assets\lazytap.ico" LogicalName="LazyTap.Agent.Assets.lazytap.ico" />
+    <EmbeddedResource Include="Assets\wordmark.png" LogicalName="LazyTap.Agent.Assets.wordmark.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- QR code for pairing -->

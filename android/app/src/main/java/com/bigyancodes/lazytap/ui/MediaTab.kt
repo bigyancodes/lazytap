@@ -47,7 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bigyancodes.lazytap.net.BrightnessInfo
-import com.bigyancodes.lazytap.net.LazyTapClient
+import com.bigyancodes.lazytap.net.Remote
 import com.bigyancodes.lazytap.net.MediaInfo
 import com.bigyancodes.lazytap.net.VolumeInfo
 import kotlinx.coroutines.delay
@@ -57,7 +57,12 @@ import kotlin.math.roundToInt
 private const val SLIDER_SEND_INTERVAL_MS = 50L
 
 @Composable
-fun MediaTab(client: LazyTapClient) {
+fun MediaTab(client: Remote) {
+    if (client.isBasic) BasicMediaControls(client) else FullMediaControls(client)
+}
+
+@Composable
+private fun FullMediaControls(client: Remote) {
     val state by client.pcState.collectAsStateWithLifecycle()
     val artwork by client.artwork.collectAsStateWithLifecycle()
 
@@ -71,6 +76,7 @@ fun MediaTab(client: LazyTapClient) {
     ) {
         NowPlayingCard(client, media, state?.receivedAt ?: 0L, art)
         VolumeCard(client, state?.volume)
+        AppVolumesCard(client)
         state?.brightness?.takeIf { it.supported }?.let { BrightnessCard(client, it) }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -90,10 +96,71 @@ fun MediaTab(client: LazyTapClient) {
     }
 }
 
+// ---------- Bluetooth mode: media keys only ----------
+
+@Composable
+private fun BasicMediaControls(client: Remote) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+    ) {
+        SectionCard {
+            Text("Playback", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                RoundButton("⏮") { client.command("MEDIA PREV") }
+                RoundButton("⏪") { client.command("SEEKBY -10000") }
+                PlayPauseButton(playing = false, label = "⏯") { client.command("MEDIA PLAYPAUSE") }
+                RoundButton("⏩") { client.command("SEEKBY 10000") }
+                RoundButton("⏭") { client.command("MEDIA NEXT") }
+            }
+        }
+        SectionCard {
+            Text("Volume", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                RoundButton("🔉") { client.command("VOL DOWN") }
+                RoundButton("🔇") { client.command("VOL MUTE") }
+                RoundButton("🔊") { client.command("VOL UP") }
+            }
+        }
+        SectionCard {
+            Text("Screen brightness (laptops)", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                RoundButton("🔅") { client.command("BRIGHTKEY DOWN") }
+                RoundButton("🔆") { client.command("BRIGHTKEY UP") }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = { client.command("KEY F") }, modifier = Modifier.weight(1f)) { Text("⛶  Fullscreen") }
+            OutlinedButton(onClick = { client.command("KEY ESC") }, modifier = Modifier.weight(1f)) { Text("Esc") }
+        }
+        Text(
+            "Bluetooth mode sends media keys, like a keyboard's. For now playing, a seek bar and a volume slider, " +
+                "install the LazyTap app on your PC.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 // ---------- Now playing ----------
 
 @Composable
-private fun NowPlayingCard(client: LazyTapClient, media: MediaInfo?, receivedAt: Long, art: Bitmap?) {
+private fun NowPlayingCard(client: Remote, media: MediaInfo?, receivedAt: Long, art: Bitmap?) {
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Artwork(art)
@@ -160,7 +227,7 @@ private fun Artwork(bitmap: Bitmap?) {
 }
 
 @Composable
-private fun SeekBar(client: LazyTapClient, media: MediaInfo, receivedAt: Long) {
+private fun SeekBar(client: Remote, media: MediaInfo, receivedAt: Long) {
     // Tick twice a second while playing so the bar moves smoothly between updates from the PC.
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(media.isPlaying, receivedAt) {
@@ -212,7 +279,7 @@ private fun RoundButton(symbol: String, enabled: Boolean = true, onClick: () -> 
 }
 
 @Composable
-private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) {
+private fun PlayPauseButton(playing: Boolean, label: String? = null, onClick: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     Button(
         onClick = {
@@ -223,14 +290,14 @@ private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit) {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
         modifier = Modifier.size(72.dp),
     ) {
-        Text(if (playing) "⏸" else "▶", style = MaterialTheme.typography.headlineMedium)
+        Text(label ?: if (playing) "⏸" else "▶", style = MaterialTheme.typography.headlineMedium)
     }
 }
 
 // ---------- Volume & brightness ----------
 
 @Composable
-private fun VolumeCard(client: LazyTapClient, volume: VolumeInfo?) {
+private fun VolumeCard(client: Remote, volume: VolumeInfo?) {
     val muted = volume?.muted == true
     LevelCard(
         title = "Volume",
@@ -244,7 +311,7 @@ private fun VolumeCard(client: LazyTapClient, volume: VolumeInfo?) {
 }
 
 @Composable
-private fun BrightnessCard(client: LazyTapClient, brightness: BrightnessInfo) {
+private fun BrightnessCard(client: Remote, brightness: BrightnessInfo) {
     LevelCard(
         title = "Screen brightness",
         icon = "☀️",

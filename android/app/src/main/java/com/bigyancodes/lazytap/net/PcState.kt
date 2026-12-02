@@ -24,11 +24,20 @@ data class VolumeInfo(val level: Int, val muted: Boolean)
 
 data class BrightnessInfo(val supported: Boolean, val level: Int)
 
+/** A "sleep / shut down in N minutes" timer running on the PC. */
+data class TimerInfo(
+    /** "SLEEP", "SHUTDOWN" or "LOCK" */
+    val action: String,
+    /** When it fires, as Unix time in ms (System.currentTimeMillis()). */
+    val endsAtMs: Long,
+)
+
 /** Live state pushed by the PC ("STATE" messages). */
 data class PcState(
     val media: MediaInfo?,
     val volume: VolumeInfo?,
     val brightness: BrightnessInfo?,
+    val timer: TimerInfo?,
     /** SystemClock.elapsedRealtime() when this arrived, to animate the playback position. */
     val receivedAt: Long,
 ) {
@@ -57,6 +66,9 @@ data class PcState(
                 brightness = root.optJSONObject("brightness")?.let { b ->
                     BrightnessInfo(supported = b.optBoolean("supported"), level = b.optInt("level"))
                 },
+                timer = root.optJSONObject("timer")?.let { t ->
+                    TimerInfo(action = t.str("action"), endsAtMs = t.optLong("endsAtMs"))
+                }?.takeIf { it.action.isNotEmpty() && it.endsAtMs > 0 },
                 receivedAt = receivedAt,
             )
         }.getOrNull()
@@ -69,3 +81,29 @@ data class PcState(
 
 /** Album art / video thumbnail sent by the PC ("ART" messages). */
 class Artwork(val id: String, val bitmap: Bitmap)
+
+/** One app in the PC's volume mixer ("MIXER" replies). [id] is what APPVOL / APPMUTE expect. */
+data class AppVolume(
+    val id: String,
+    val name: String,
+    val level: Int,
+    val muted: Boolean,
+    /** Playing sound right now. */
+    val active: Boolean,
+) {
+    companion object {
+        fun parseList(json: String): List<AppVolume>? = runCatching {
+            val array = org.json.JSONArray(json)
+            (0 until array.length()).map { i ->
+                val o = array.getJSONObject(i)
+                AppVolume(
+                    id = o.getString("id"),
+                    name = o.optString("name", o.getString("id")),
+                    level = o.optInt("level"),
+                    muted = o.optBoolean("muted"),
+                    active = o.optBoolean("active"),
+                )
+            }
+        }.getOrNull()
+    }
+}

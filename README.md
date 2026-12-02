@@ -1,8 +1,10 @@
+<p align="center"><img src="docs/brand/lazytap-wordmark.png" alt="LazyTap" width="420"></p>
+
 # LazyTap 🛋️👆
 
 **Stay lazy. Tap it.** Control your Windows PC from your Android phone: trackpad, keyboard, media, volume and power. Fast, private, no ads, no account, no cloud.
 
-> **Status: v0.3.** Now Playing card with album art and a seek bar, exact volume and brightness sliders, encrypted connection, QR pairing, tray app.
+> **Status: v0.6.** Per-app volume mixer, your own custom buttons, "Send to PC" from the share menu, clipboard both ways, external monitor brightness, settings and a welcome tour. Also: lock-screen controls, auto-reconnect, tile, widget, Slides, timer, Bluetooth, encrypted pairing.
 
 ## Features
 
@@ -16,6 +18,20 @@
 | Power | Lock, sleep, restart / shut down (30 s countdown, cancellable) |
 | Security (v0.2) | TLS with certificate pinning, one-time QR pairing, per-phone keys you can revoke, signed mouse packets |
 | Convenience (v0.2) | Auto-connects on app launch, finds the PC if its IP changes, tray app, start with Windows |
+| Bluetooth (v0.4) | Falls back to Bluetooth automatically when Wi-Fi isn't available (PC must be Bluetooth-paired with the phone) |
+| Zero-install mode (v0.4) | Phone acts as a standard **Bluetooth keyboard + mouse + media remote** for any PC, Mac, TV or tablet. No app on the computer |
+| Background (v0.5) | Stays connected when you leave the app. What's playing on the PC appears in the **notification, on the lock screen and in Quick Settings** with play/pause, next/previous, ±10 s, seek and Disconnect. Volume buttons can control the PC with the screen off |
+| Auto-reconnect (v0.5) | If Wi-Fi blips or the PC sleeps for a moment, reconnects by itself (for about 2 minutes) |
+| Quick Settings tile (v0.5) | Tap to connect to your PC (opens LazyTap), tap again to disconnect |
+| Widget (v0.5) | Home-screen widget: now playing, play/pause, next/previous, volume, mute, lock |
+| Slides (v0.5) | Presentation mode: huge Next/Back buttons, start show (F5) / from current slide, black/white screen, timer; volume buttons flip slides |
+| App volumes (v0.6) | Volume mixer: a slider and mute button for each app (Spotify, Chrome, games…) |
+| My buttons (v0.6) | Make your own buttons: a shortcut (Ctrl+Shift+T), text you type often, or a website to open |
+| Send to PC (v0.6) | Share a link from any app → **Send to PC** opens it on the PC; shared text goes to the PC's clipboard |
+| Clipboard (v0.6) | Phone → PC and PC → phone with one tap |
+| Monitor brightness (v0.6) | Desktop monitors too, over DDC/CI (if the monitor has DDC/CI switched on in its menu) |
+| Settings (v0.6) | Theme (system/light/dark), trackpad speed, natural scrolling, vibration, keep screen on; welcome tour on first launch |
+| Timer (v0.5) | Sleep or shut down the PC in 15 min – 2 h (great for falling asleep to a film); shown and cancellable on every phone |
 
 ## Quick start
 
@@ -38,6 +54,20 @@ Requirements: Android Studio (latest), a phone with Android 9+ and Google Play s
 3. Tap **Scan QR code** and point the camera at the QR window on your PC. Done: you're paired and connected.
 
 Next time, just open the app: it reconnects by itself.
+
+## Bluetooth
+
+**A) Full app over Bluetooth (no Wi-Fi):**
+1. Pair once with the QR code over Wi-Fi as usual.
+2. Pair the phone with the PC in **Windows Settings → Bluetooth & devices → Add device**.
+3. From then on, if Wi-Fi isn't reachable, the app connects over Bluetooth by itself ("Connected · Bluetooth").
+
+**B) Zero-install Bluetooth mode (any computer):**
+1. In the app: **Bluetooth mode → Start Bluetooth mode → Make phone visible**.
+2. On the computer: **Settings → Bluetooth & devices → Add device → Bluetooth**, pick your phone, accept the code.
+3. The remote opens by itself. Next time, tap your computer under *Computers you've paired before*.
+
+In zero-install mode you get the trackpad, typing (English/US layout), shortcuts, media keys, volume keys, brightness keys and Lock. Now Playing, the sliders, sleep and shut down need the PC app.
 
 ## Upgrading from v0.1
 
@@ -62,8 +92,9 @@ lazytap/
 ├─ android/app/src/main/java/com/bigyancodes/lazytap/
 │  ├─ MainActivity.kt        entry point, volume-key mapping
 │  ├─ data/                  PairedPc, PairingStore, KeyCipher (Android Keystore)
-│  ├─ net/                   LazyTapClient (TLS + UDP), PairingLink, Discovery
-│  └─ ui/                    HomeScreen, RemoteScreen, MediaTab, Trackpad, theme
+│  ├─ net/                   Remote, LazyTapClient (TLS/UDP + Bluetooth), PairingLink, Discovery
+│  ├─ hid/                   HidRemote + HidDescriptor (zero-install Bluetooth keyboard/mouse)
+│  └─ ui/                    HomeScreen, BluetoothModeScreen, RemoteScreen, MediaTab, Trackpad, theme
 ├─ windows/
 │  ├─ run-agent.bat          build + start the agent
 │  ├─ publish.bat            make a single LazyTapAgent.exe
@@ -73,6 +104,7 @@ lazytap/
 │     ├─ PairingForm.cs      QR code window
 │     ├─ DevicesForm.cs      paired phones list
 │     ├─ AgentServer.cs      TLS server, auth, UDP motion, discovery
+│     ├─ BluetoothServer.cs  Bluetooth (RFCOMM) server
 │     ├─ AgentIdentity.cs    certificate (DPAPI-encrypted on disk)
 │     ├─ DeviceStore.cs      paired phones (key hashes only)
 │     ├─ PairingService.cs   one-time codes
@@ -104,5 +136,7 @@ The agent's files live in `%LOCALAPPDATA%\LazyTap\`: `identity.bin`, `devices.js
 - [x] v0.1: Wi-Fi trackpad, keyboard, media, volume, power
 - [x] v0.2: TLS + QR pairing, auto-discovery, tray app, start with Windows
 - [x] v0.3: Now Playing card (song, artwork, seek bar via Windows SMTC), exact volume slider, laptop brightness
-- [ ] v0.4: Bluetooth + zero-install Bluetooth keyboard/mouse mode
-- [ ] v1.0: Quick Settings tile, widgets, per-app volume mixer, external monitor brightness, installer, Play Store
+- [x] v0.4: Bluetooth + zero-install Bluetooth keyboard/mouse mode
+- [x] v0.5: Logo, background connection with notification/lock-screen media controls, auto-reconnect, Quick Settings tile, widget, Slides mode, sleep/shutdown timer
+- [x] v0.6: Welcome tour, settings, per-app volume mixer, custom buttons, Send to PC, clipboard, external monitor brightness
+- [ ] v1.0: Windows installer + code signing, Microsoft Store / winget, Play Store listing, Pro unlock

@@ -14,8 +14,8 @@ android {
         applicationId = "com.bigyancodes.lazytap"
         minSdk = 28
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 6
+        versionName = "0.6.0"
     }
 
     buildTypes {

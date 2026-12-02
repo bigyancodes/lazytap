@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">LazyTap</string>
+    <string name="tile_label">LazyTap</string>
+    <string name="share_label">Send to PC</string>
+    <string name="widget_description">Play/pause, volume and lock for your PC</string>
+    <string name="notification_channel">PC connection</string>
+    <string name="notification_channel_description">Shows what\'s playing on your PC with controls while LazyTap is connected.</string>
 </resources>

@@ -21,7 +21,7 @@ internal static class Program
         Application.ThreadException += (_, e) => Log.Error($"UI error: {e.Exception}");
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error($"Fatal: {e.ExceptionObject}");
 
-        Log.Info("LazyTap Agent v0.2 starting.");
+        Log.Info("LazyTap Agent v0.6 starting.");
         try
         {
             Application.Run(new TrayApp());

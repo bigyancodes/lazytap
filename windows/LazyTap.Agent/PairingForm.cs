@@ -26,17 +26,25 @@ internal sealed class PairingForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(420, 590);
+        ClientSize = new Size(420, 650);
         BackColor = Color.White;
         Font = new Font("Segoe UI", 10f);
+
+        var logo = new PictureBox
+        {
+            Image = AppIcon.Wordmark(),
+            SizeMode = PictureBoxSizeMode.Zoom,
+            Location = new Point(110, 16),
+            Size = new Size(200, 44),
+        };
 
         var title = new Label
         {
             Text = "Pair your phone",
             Font = new Font("Segoe UI Semibold", 18f),
-            ForeColor = Color.FromArgb(0x6C, 0x4D, 0xF6),
+            ForeColor = Color.FromArgb(0x8A, 0x16, 0xF0),
             TextAlign = ContentAlignment.MiddleCenter,
-            Location = new Point(20, 16),
+            Location = new Point(20, 72),
             Size = new Size(380, 40),
         };
 
@@ -44,13 +52,13 @@ internal sealed class PairingForm : Form
         {
             Text = "Open LazyTap on your phone, tap \"Scan QR code\"\nand point the camera at this code.",
             TextAlign = ContentAlignment.MiddleCenter,
-            Location = new Point(20, 60),
+            Location = new Point(20, 116),
             Size = new Size(380, 48),
         };
 
         _qr = new PictureBox
         {
-            Location = new Point(50, 116),
+            Location = new Point(50, 172),
             Size = new Size(320, 320),
             SizeMode = PictureBoxSizeMode.Zoom,
         };
@@ -59,14 +67,14 @@ internal sealed class PairingForm : Form
         {
             ForeColor = Color.DimGray,
             TextAlign = ContentAlignment.MiddleCenter,
-            Location = new Point(20, 444),
+            Location = new Point(20, 500),
             Size = new Size(380, 24),
         };
 
         var copy = new Button
         {
             Text = "Copy pairing link",
-            Location = new Point(110, 476),
+            Location = new Point(110, 532),
             Size = new Size(200, 36),
         };
         copy.Click += (_, _) =>
@@ -81,11 +89,11 @@ internal sealed class PairingForm : Form
             ForeColor = Color.DimGray,
             Font = new Font("Segoe UI", 8.5f),
             TextAlign = ContentAlignment.MiddleCenter,
-            Location = new Point(20, 524),
+            Location = new Point(20, 580),
             Size = new Size(380, 48),
         };
 
-        Controls.AddRange([title, steps, _qr, _expiry, copy, note]);
+        Controls.AddRange([logo, title, steps, _qr, _expiry, copy, note]);
 
         _timer = new System.Windows.Forms.Timer { Interval = 1000 };
         _timer.Tick += (_, _) => UpdateExpiry();

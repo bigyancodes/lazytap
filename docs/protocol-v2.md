@@ -146,3 +146,58 @@ PC    → STATE <base64 json>              (whenever something changes)
 | `VOLSET <0-100>` | Exact system volume |
 | `MUTE ON\|OFF` | Mute / un-mute |
 | `BRIGHT <0-100>` | Laptop screen brightness |
+
+## v0.4 additions: Bluetooth
+
+### Full protocol over Bluetooth RFCOMM
+- Service UUID `6c4df600-1a2b-4c3d-8e9f-4c617a795461`, service name "LazyTap".
+- The Windows listener requires an **encrypted, authenticated** Bluetooth link (`BluetoothEncryptionWithAuthentication`), so only phones already paired in Windows can connect. No TLS on top: the Bluetooth link encryption protects the stream.
+- The PC speaks first, so the phone can tell which paired computer it reached:
+  ```
+  PC    → LTPC <fingerprint> <base64(pcName)>
+  phone → AUTH LT2 <deviceId> <base64(deviceKey)>      (only if the fingerprint matches a paired PC)
+  PC    → WELCOME …
+  ```
+- No UDP over Bluetooth, so pointer movement uses a text command:
+
+| Command | Meaning |
+| --- | --- |
+| `MOVE <dx> <dy>` | Relative pointer movement (Bluetooth only; Wi-Fi uses signed UDP) |
+
+### Zero-install mode (Bluetooth HID)
+The phone registers as a standard HID combo device (Android `BluetoothHidDevice`, Android 9+). It needs no protocol: the computer's built-in keyboard/mouse drivers handle it.
+
+| Report ID | Device | Layout |
+| --- | --- | --- |
+| 1 | Keyboard | modifiers, reserved, 6 key slots |
+| 2 | Mouse | buttons (3 bits), dx, dy, wheel (int8) |
+| 3 | Consumer control | one 16-bit usage (play/pause 0xCD, next 0xB5, previous 0xB6, mute 0xE2, volume ±0xE9/0xEA, brightness ±0x6F/0x70) |
+
+## v0.5 additions: timer
+
+| Command | Meaning |
+| --- | --- |
+| `TIMER SLEEP <minutes>` | Put the PC to sleep in 1–1440 minutes (replaces any running timer) |
+| `TIMER SHUTDOWN <minutes>` | Shut down in N minutes (then the usual 30 s warning, cancellable with `POWER CANCEL`) |
+| `TIMER LOCK <minutes>` | Lock in N minutes |
+| `TIMER CANCEL` | Cancel the running timer |
+
+The state JSON gets a `timer` field: `{"action":"SLEEP","endsAtMs":1764583200000}` (Unix time in ms, so every phone can count down on its own), or `null` when no timer is running.
+
+### Phone-side behaviour (no protocol change)
+- **Dead-link detection:** the phone pings every 2 s; after 5 pings in a row with no answer it closes the connection. (Counting pings, not seconds, so a phone dozing with its screen off isn't mistaken for a dead link.)
+- **Auto-reconnect:** after an established connection drops, the phone retries with `AUTH` (Wi-Fi, then Bluetooth) at 0.5 s, 1 s, 2 s, 3 s, then every 5 s, for ~2 minutes. It never retries after `DENIED` or a certificate mismatch.
+
+## v0.6 additions
+
+| Command | Reply | Meaning |
+| --- | --- | --- |
+| `MIXER` | `MIXER <base64 JSON>` | Per-app volumes: `[{"id":"spotify","name":"Spotify","level":80,"muted":false,"active":true}]`. One entry per app (all its streams), `id` = process name, `"system"` = system sounds |
+| `APPVOL <id> <0-100>` | – | Set an app's volume (also un-mutes it when raised) |
+| `APPMUTE <id> ON\|OFF` | `MIXER …` | Mute / un-mute an app; replies with the new list |
+| `CLIP <base64 text>` | – | Put text on the PC's clipboard (max 100,000 characters) |
+| `GETCLIP` | `CLIP <base64 text>` | The PC's clipboard text (empty if none) |
+| `OPEN <base64 url>` | – | Open a link in the PC's default browser. **Only http:// and https://** are accepted; anything else is ignored |
+
+`BRIGHT` and the state's `brightness` now also cover external monitors via DDC/CI when the PC has no built-in (WMI) screen.
+

@@ -1,24 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder logo: a tap point with a ripple ring. Replace with the real LazyTap logo later. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- outer ripple -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#66FFFFFF"
-        android:strokeWidth="3"
-        android:pathData="M54,28a26,26 0 1,1 0,52a26,26 0 1,1 0,-52z" />
-    <!-- inner ripple -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#B3FFFFFF"
-        android:strokeWidth="3"
-        android:pathData="M54,37a17,17 0 1,1 0,34a17,17 0 1,1 0,-34z" />
-    <!-- tap point -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M54,45a9,9 0 1,1 0,18a9,9 0 1,1 0,-18z" />
-</vector>
+<!-- LazyTap logo (chair + cursor). The artwork lives in drawable-*dpi/lt_icon_fg.png. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/lt_icon_fg" />

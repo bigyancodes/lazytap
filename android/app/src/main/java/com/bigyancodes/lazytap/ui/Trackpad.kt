@@ -18,7 +18,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.bigyancodes.lazytap.net.LazyTapClient
+import com.bigyancodes.lazytap.net.Remote
 import kotlin.math.abs
 
 /** Wheel units sent per pixel of two-finger movement. */
@@ -37,8 +37,9 @@ private const val TAP_MAX_MS = 280L
  */
 @Composable
 fun Trackpad(
-    client: LazyTapClient,
+    client: Remote,
     sensitivity: Float,
+    invertScroll: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -47,7 +48,7 @@ fun Trackpad(
         modifier = modifier
             .clip(RoundedCornerShape(28.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .pointerInput(sensitivity) {
+            .pointerInput(sensitivity, invertScroll) {
                 val touchSlop = viewConfiguration.touchSlop
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -78,7 +79,7 @@ fun Trackpad(
                             val dy = pressed.map { it.positionChange().y }.average().toFloat()
                             if (dy != 0f) {
                                 travelled += abs(dy)
-                                client.scroll(dy * SCROLL_FACTOR)
+                                client.scroll(dy * SCROLL_FACTOR * if (invertScroll) -1f else 1f)
                             }
                             pressed.forEach { it.consume() }
                         }
