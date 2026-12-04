@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LazyTap: free phone remote for your Windows PC</title>
+<meta name="description" content="LazyTap turns your Android phone into a free remote for your Windows PC: trackpad, keyboard, media, volume, slides and power. No ads, no account, encrypted.">
+<link rel="icon" href="brand/lazytap-icon.png">
+<style>
+  :root {
+    --purple: #8A16F0; --purple-dark: #6A0FC0; --ink: #1D0548; --lavender: #F1EBFD;
+    --muted: #5B4E73; --card: #FFFFFF; --line: #E2D6F7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--ink); background: #FCFAFF; line-height: 1.55; }
+  a { color: var(--purple); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  header { background: var(--lavender); padding: 56px 0 64px; text-align: center; }
+  header img.wordmark { width: min(420px, 85vw); height: auto; }
+  header p.tagline { font-size: 1.35rem; color: var(--muted); margin: 18px auto 28px; max-width: 620px; }
+  .buttons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 14px 24px; border-radius: 14px; font-weight: 600; text-decoration: none; font-size: 1.05rem; }
+  .btn.primary { background: var(--purple); color: #fff; }
+  .btn.primary:hover { background: var(--purple-dark); }
+  .btn.secondary { background: #fff; color: var(--ink); border: 2px solid var(--line); }
+  .btn.secondary:hover { border-color: var(--purple); }
+  .small { font-size: .9rem; color: var(--muted); margin-top: 14px; }
+  section { padding: 56px 0; }
+  h2 { font-size: 1.9rem; margin: 0 0 8px; }
+  .lead { color: var(--muted); margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .card .emoji { font-size: 1.6rem; }
+  .card h3 { margin: 6px 0 4px; font-size: 1.05rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .95rem; }
+  .steps { counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .step { background: var(--lavender); border-radius: 18px; padding: 20px; }
+  .step::before { counter-increment: step; content: counter(step); display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--purple); color: #fff; font-weight: 700; margin-bottom: 8px; }
+  .step h3 { margin: 4px 0; }
+  .step p { margin: 0; color: var(--muted); }
+  .promise { background: var(--ink); color: #fff; border-radius: 24px; padding: 32px; display: grid; gap: 10px; }
+  .promise h2 { color: #fff; }
+  .promise p { margin: 0; color: #D9CCF2; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 10px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: .92rem; }
+  footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space-between; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <img class="wordmark" src="brand/lazytap-wordmark.png" alt="LazyTap">
+    <p class="tagline">Your phone becomes a remote for your Windows PC. Trackpad, keyboard, music, volume, slides and power, right from the sofa.</p>
+    <div class="buttons">
+      <a class="btn primary" href="https://github.com/bigyancodes/lazytap/releases/latest">📱 Android app</a>
+      <a class="btn secondary" href="https://github.com/bigyancodes/lazytap/releases/latest">💻 Windows app</a>
+    </div>
+    <p class="small">100% free · No ads · No account · Coming soon to Google Play</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>Everything you need from the sofa</h2>
+    <p class="lead">Works over Wi-Fi, and over Bluetooth when there's no Wi-Fi.</p>
+    <div class="grid">
+      <div class="card"><div class="emoji">🖱️</div><h3>Trackpad</h3><p>Move, click, right-click and two-finger scroll, just like a laptop.</p></div>
+      <div class="card"><div class="emoji">⌨️</div><h3>Keyboard &amp; shortcuts</h3><p>Type in any language, plus one-tap Alt+Tab, Win+D, copy, paste and more.</p></div>
+      <div class="card"><div class="emoji">📺</div><h3>Live screen</h3><p>See your PC's screen on your phone. Tap to click anywhere, pinch to zoom.</p></div>
+      <div class="card"><div class="emoji">🎵</div><h3>Now playing</h3><p>See the song or video with artwork. Play, pause, skip, seek and ±10 s.</p></div>
+      <div class="card"><div class="emoji">🔒</div><h3>Lock-screen controls</h3><p>Control your PC's music from the notification and lock screen.</p></div>
+      <div class="card"><div class="emoji">🔊</div><h3>Volume &amp; app mixer</h3><p>Exact volume, mute, and a separate slider for every app.</p></div>
+      <div class="card"><div class="emoji">☀️</div><h3>Brightness</h3><p>Laptop screens and most external monitors.</p></div>
+      <div class="card"><div class="emoji">🎤</div><h3>Slides</h3><p>Big Next/Back buttons, black screen and a timer. Volume keys flip slides.</p></div>
+      <div class="card"><div class="emoji">⏻</div><h3>Power &amp; sleep timer</h3><p>Lock, sleep, restart, shut down, or "sleep in 30 minutes".</p></div>
+      <div class="card"><div class="emoji">📤</div><h3>Send to PC</h3><p>Share a link from any app and it opens on your PC. Clipboard both ways.</p></div>
+      <div class="card"><div class="emoji">⭐</div><h3>Your own buttons</h3><p>Make buttons for your favourite shortcuts, text or websites.</p></div>
+      <div class="card"><div class="emoji">🧩</div><h3>Widget &amp; quick tile</h3><p>Control the PC from your home screen or Quick Settings.</p></div>
+      <div class="card"><div class="emoji">🔵</div><h3>No-install Bluetooth mode</h3><p>Use your phone as a Bluetooth keyboard and mouse for any computer or TV.</p></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top: 0">
+  <div class="wrap">
+    <h2>Set up in 2 minutes</h2>
+    <p class="lead">Once paired, LazyTap connects by itself.</p>
+    <div class="steps">
+      <div class="step"><h3>Install on your PC</h3><p>Run <b>LazyTap-Setup.exe</b> on Windows 10 or 11. A purple chair appears next to the clock.</p></div>
+      <div class="step"><h3>Install on your phone</h3><p>Get the LazyTap app for Android 9 or newer.</p></div>
+      <div class="step"><h3>Scan the QR code</h3><p>Your PC shows a QR code. Scan it with the app, and you're done.</p></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top: 0">
+  <div class="wrap">
+    <div class="promise">
+      <h2>Private by design</h2>
+      <p>Your phone talks only to your own PC. Connections are encrypted and locked to your PC, and each phone gets its own key.</p>
+      <p>No account, no cloud, no ads, no tracking. LazyTap doesn't collect anything. <a href="privacy.html" style="color:#fff">Privacy policy</a></p>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top: 0">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details><summary>Is it really free?</summary><p>Yes. Every feature is free, with no ads and no in-app purchases.</p></details>
+    <details><summary>Do the phone and PC need the same Wi-Fi?</summary><p>For Wi-Fi, yes. With no Wi-Fi, LazyTap can connect over Bluetooth instead (pair the phone with the PC in Windows Bluetooth settings once).</p></details>
+    <details><summary>My phone disconnects when the screen is off.</summary><p>Some phones (Xiaomi, Samsung, Oppo, Vivo…) stop apps in the background to save battery. In LazyTap, open ⚙ Settings → "Stay connected with the screen off" and follow the steps for your phone.</p></details>
+    <details><summary>The phone can't find my PC.</summary><p>Check that LazyTap is running on the PC (purple chair by the clock) and that both are on the same Wi-Fi. If your home Wi-Fi is set to "Public" in Windows, re-run the installer and tick "Also allow phones on Public networks", or set the network to Private.</p></details>
+    <details><summary>Mac or Linux?</summary><p>The PC app is for Windows. On a Mac, Linux, TV or tablet, use the app's Bluetooth mode: it works as a keyboard and mouse with nothing to install.</p></details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 LazyTap · Stay lazy. Tap it.</span>
+    <span><a href="privacy.html">Privacy</a> · <a href="https://github.com/bigyancodes/lazytap">GitHub</a> · <a href="https://github.com/bigyancodes/lazytap/issues">Report a problem</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

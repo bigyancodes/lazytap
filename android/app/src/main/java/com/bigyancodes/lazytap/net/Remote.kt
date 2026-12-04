@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal val NoMixer: StateFlow<List<AppVolume>?> = MutableStateFlow<List<AppVolume>?>(null).asStateFlow()
 internal val NoClipboard: SharedFlow<String> = MutableSharedFlow<String>().asSharedFlow()
+internal val NoScreenFrame: StateFlow<ScreenFrame?> = MutableStateFlow<ScreenFrame?>(null).asStateFlow()
+internal val NoScreenCursor: StateFlow<ScreenCursor?> = MutableStateFlow<ScreenCursor?>(null).asStateFlow()
+internal val NoScreenDenied: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
 
 /**
  * Anything the remote screens can drive: the full LazyTap Agent connection (Wi-Fi or Bluetooth)
@@ -26,6 +29,15 @@ interface Remote {
 
     /** The PC's per-app volumes, refreshed by sending "MIXER". Null if unknown / not available. */
     val mixer: StateFlow<List<AppVolume>?> get() = NoMixer
+
+    /** The latest picture of the PC's screen, while "VIEW START" is on. */
+    val screenFrame: StateFlow<ScreenFrame?> get() = NoScreenFrame
+
+    /** The PC's pointer on the viewed monitor, or null when it's on another monitor. */
+    val screenCursor: StateFlow<ScreenCursor?> get() = NoScreenCursor
+
+    /** The PC has screen viewing switched off. */
+    val screenDenied: StateFlow<Boolean> get() = NoScreenDenied
 
     /** Text from the PC's clipboard, each time it answers "GETCLIP". */
     val pcClipboard: SharedFlow<String> get() = NoClipboard

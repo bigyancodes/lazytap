@@ -1,5 +1,12 @@
 package com.bigyancodes.lazytap.ui
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -58,9 +65,12 @@ fun CustomButtonsSection(client: Remote) {
         buttons.forEach { button ->
             Box(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.primaryContainer)
                     .combinedClickable(
+                        role = Role.Button,
+                        onLongClickLabel = "Edit button",
                         onClick = { runCustomButton(context, client, button) },
                         onLongClick = { editing = button },
                     )
@@ -229,9 +239,19 @@ fun ClipboardSection(client: Remote) {
                 }
             },
             modifier = Modifier.weight(1f),
-        ) { Text("📤 Phone → PC") }
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                LtIcon(LtSymbol.Upload, size = 20.dp)
+                Spacer(Modifier.height(6.dp))
+                Text("Send to PC")
+            }
+        }
         FilledTonalButton(onClick = { client.command("GETCLIP") }, modifier = Modifier.weight(1f)) {
-            Text("📥 PC → Phone")
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                LtIcon(LtSymbol.Download, size = 20.dp)
+                Spacer(Modifier.height(6.dp))
+                Text("Get from PC")
+            }
         }
     }
 }

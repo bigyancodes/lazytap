@@ -1,5 +1,7 @@
 package com.bigyancodes.lazytap.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -82,9 +84,10 @@ fun BluetoothModeScreen(hid: HidRemote, onBack: () -> Unit) {
         TextButton(onClick = {
             if (state !is HidState.Connected) hid.stop()
             onBack()
-        }) { Text("← Back") }
+        }) { LtIcon(LtSymbol.Back, size = 18.dp); Spacer(Modifier.width(8.dp)); Text("Back") }
 
-        Text("Bluetooth mode", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        LtIcon(LtSymbol.Bluetooth, size = 40.dp)
+        LtSectionTitle("No PC app? No problem.", "A keyboard, trackpad and media remote. Just Bluetooth.")
         Text(
             "Your phone becomes a Bluetooth keyboard, mouse and media remote. " +
                 "Works on any PC, Mac, TV or tablet that supports Bluetooth keyboards — nothing to install.",
@@ -188,7 +191,10 @@ private fun ComputerRow(computer: BondedComputer, enabled: Boolean, onConnect: (
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         ) {
-            Text("💻  ${computer.name}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            LtIcon(LtSymbol.Screen)
+            Spacer(Modifier.width(12.dp))
+            Text(computer.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Button(onClick = onConnect, enabled = enabled) { Text("Connect") }
         }
     }

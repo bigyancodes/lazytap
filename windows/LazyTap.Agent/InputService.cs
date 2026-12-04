@@ -47,6 +47,22 @@ internal static class InputService
         if (amount != 0) Send(Mouse(MOUSEEVENTF_WHEEL, data: amount));
     }
 
+    /// <summary>
+    /// Puts the pointer at a spot on a monitor: <paramref name="x"/> and <paramref name="y"/> go from 0 (left/top)
+    /// to 1 (right/bottom). Used when you tap the picture in the Screen tab.
+    /// </summary>
+    public static void MoveTo(int monitorIndex, double x, double y)
+    {
+        var monitor = ScreenGeometry.Monitor(monitorIndex);
+        var px = monitor.X + Math.Clamp(x, 0, 1) * (monitor.Width - 1);
+        var py = monitor.Y + Math.Clamp(y, 0, 1) * (monitor.Height - 1);
+        var (vx, vy, vw, vh) = ScreenGeometry.VirtualScreen();
+        // Absolute coordinates are 0–65535 across the whole desktop (all monitors).
+        var ax = (int)Math.Round((px - vx) * 65535.0 / Math.Max(1, vw - 1));
+        var ay = (int)Math.Round((py - vy) * 65535.0 / Math.Max(1, vh - 1));
+        Send(Mouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, ax, ay));
+    }
+
     public static void Click(string button)
     {
         var (down, up) = ButtonFlags(button);

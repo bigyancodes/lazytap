@@ -1,5 +1,24 @@
 package com.bigyancodes.lazytap.ui
 
+import androidx.compose.foundation.shape.CircleShape
+
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.rotate
+
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.BorderStroke
+
 import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -71,98 +90,119 @@ import com.bigyancodes.lazytap.R
 import com.bigyancodes.lazytap.net.Remote
 import kotlinx.coroutines.delay
 
-private val Tabs = listOf("Trackpad", "Media", "Keys", "Slides", "Power")
+private val RemoteSections = listOf(
+    "Trackpad" to LtSymbol.Pointer, "Screen" to LtSymbol.Screen, "Media" to LtSymbol.Media,
+    "Keyboard" to LtSymbol.Keyboard, "Slides" to LtSymbol.Slides, "Power" to LtSymbol.Power,
+)
 
-/** [reconnectAttempt] is set while the connection dropped and LazyTap is getting it back. */
+/** Commands remain blocked while the connection is recovering. */
+private class AvailableRemote(private val delegate: Remote, private val recovering: Boolean) : Remote by delegate {
+    override fun command(line: String) { if (!recovering && delegate.isConnected) delegate.command(line) }
+    override fun move(dx: Float, dy: Float) { if (!recovering && delegate.isConnected) delegate.move(dx, dy) }
+    override fun scroll(amount: Float) { if (!recovering && delegate.isConnected) delegate.scroll(amount) }
+    override fun typeText(text: String) { if (!recovering && delegate.isConnected) delegate.typeText(text) }
+}
+
 @Composable
-fun RemoteScreen(
-    client: Remote,
-    title: String,
-    via: String,
-    reconnectAttempt: Int? = null,
-    onOpenSettings: () -> Unit = {},
-) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+fun RemoteScreen(client: Remote, title: String, via: String, reconnectAttempt: Int? = null, onOpenSettings: () -> Unit = {}) {
+    var section by rememberSaveable { mutableIntStateOf(0) }
     val context = LocalContext.current
     val settings = remember { LazyTap.settings(context) }
     val keepScreenOn by settings.keepScreenOn.collectAsStateWithLifecycle()
-
-    // Keep the screen awake while you're using it as a remote (can be turned off in Settings).
     val view = LocalView.current
+    val screenState = rememberSaveableStateHolder()
+    val recovering = reconnectAttempt != null
+    val controls = remember(client, recovering) { AvailableRemote(client, recovering) }
     DisposableEffect(view, keepScreenOn) {
         view.keepScreenOn = keepScreenOn
         onDispose { view.keepScreenOn = false }
     }
+    BackHandler(enabled = section != 0) { section = 0 }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .imePadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Header(client, title, via, reconnectAttempt, onOpenSettings)
-        Spacer(Modifier.height(8.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-        ) {
-            Tabs.forEachIndexed { index, title ->
-                FilterChip(
-                    selected = tab == index,
-                    onClick = { tab = index },
-                    label = { Text(title) },
-                )
+    Scaffold(
+        modifier = Modifier.fillMaxSize().imePadding(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Column(Modifier.statusBarsPadding()) {
+                ConnectionHeader(client, title, via, recovering, onOpenSettings)
+                SectionNavigation(section) { section = it }
+                if (recovering) {
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(18.dp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Row(Modifier.padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text("Reconnecting to your PC", style = MaterialTheme.typography.titleSmall)
+                                Text("Attempt $reconnectAttempt · controls paused", style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { client.disconnect() }) { Text("Cancel") }
+                        }
+                    }
+                }
+            }
+        },
+    ) { insets ->
+        Box(Modifier.padding(insets).consumeWindowInsets(insets).navigationBarsPadding()
+            .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 8.dp)) {
+            Box(Modifier.fillMaxSize().alpha(if (recovering) 0.4f else 1f)
+                .then(if (recovering) Modifier.clearAndSetSemantics {} else Modifier)) {
+                screenState.SaveableStateProvider("visible-controls/$section") {
+                    when (section) {
+                        0 -> TrackpadTab(controls)
+                        1 -> ScreenTab(controls, via, live = !recovering)
+                        2 -> MediaTab(controls, onOpenScreen = { section = 1 }, onOpenTimer = { section = 5 })
+                        3 -> KeysTab(controls)
+                        4 -> SlidesTab(controls)
+                        else -> PowerTab(controls)
+                    }
+                }
+            }
+            if (recovering) {
+                Box(Modifier.matchParentSize().clearAndSetSemantics { contentDescription = "Remote controls unavailable while reconnecting" }
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } } })
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Box(Modifier.weight(1f)) {
-            when (tab) {
-                0 -> TrackpadTab(client)
-                1 -> MediaTab(client)
-                2 -> KeysTab(client)
-                3 -> SlidesTab(client)
-                else -> PowerTab(client)
+    }
+}
+
+/** All six sections are visible together, including on narrow phones. */
+@Composable
+private fun SectionNavigation(selected: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RemoteSections.chunked(3).forEachIndexed { rowIndex, entries ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                entries.forEachIndexed { columnIndex, (label, symbol) ->
+                    val index = rowIndex * 3 + columnIndex
+                    val active = selected == index
+                    Surface(shape = RoundedCornerShape(14.dp),
+                        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                        contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                            .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) })) {
+                        Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                            LtIcon(symbol, size = 18.dp)
+                            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Header(client: Remote, title: String, via: String, reconnectAttempt: Int?, onOpenSettings: () -> Unit) {
+private fun ConnectionHeader(client: Remote, title: String, via: String, recovering: Boolean, onOpenSettings: () -> Unit) {
     val ping by client.pingMs.collectAsStateWithLifecycle()
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Image(
-            painter = painterResource(R.drawable.lt_logo_mark),
-            contentDescription = null,
-            modifier = Modifier.size(36.dp),
-        )
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Image(painterResource(R.drawable.lt_logo_mark), null, Modifier.size(32.dp))
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            when {
-                reconnectAttempt != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(12.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Connection lost · reconnecting (try $reconnectAttempt)…",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                else -> Text(
-                    text = if (client.isBasic) via else "Connected · $via · ${ping?.let { "$it ms" } ?: "measuring…"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (recovering) "Reconnecting…" else if (client.isBasic) "Bluetooth keyboard mode" else "$via · ${ping?.let { "$it ms" } ?: "Connected"}",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        TextButton(onClick = onOpenSettings) { Text("⚙", style = MaterialTheme.typography.titleLarge) }
-        TextButton(onClick = { client.disconnect() }) { Text("Disconnect") }
+        LtIconButton(LtSymbol.Settings, "Settings", onOpenSettings)
+        TextButton(onClick = { client.disconnect() }) { Text("Disconnect", style = MaterialTheme.typography.labelMedium) }
     }
 }
 
@@ -174,25 +214,28 @@ private fun TrackpadTab(client: Remote) {
     val settings = remember { LazyTap.settings(context) }
     val sensitivity by settings.trackpadSpeed.collectAsStateWithLifecycle()
     val invertScroll by settings.invertScroll.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize()) {
-        Trackpad(client, sensitivity, invertScroll, Modifier.weight(1f).fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MouseButton(client, "Left", "L")
-            MouseButton(client, "Right", "R")
-        }
-        Spacer(Modifier.height(8.dp))
+    var help by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Speed", style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.width(12.dp))
-            Slider(
-                value = sensitivity,
-                onValueChange = { settings.setTrackpadSpeed(it) },
-                valueRange = 0.5f..3f,
-                modifier = Modifier.weight(1f),
-            )
+            Text("Trackpad", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            LtIconButton(LtSymbol.Info, "Trackpad gestures", { help = true })
         }
+        Trackpad(client, sensitivity, invertScroll, Modifier.weight(1f).fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MouseButton(client, "Left click", "L")
+            MouseButton(client, "Right click", "R")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Speed", style = MaterialTheme.typography.labelLarge)
+            Slider(value = sensitivity, onValueChange = { settings.setTrackpadSpeed(it) }, valueRange = 0.5f..3f,
+                modifier = Modifier.weight(1f).semantics { contentDescription = "Trackpad sensitivity" })
+        }
+        Text("Hold a click button to drag. Use two fingers to scroll.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    if (help) AlertDialog(onDismissRequest = { help = false }, title = { Text("Trackpad gestures") },
+        text = { Text("Move one finger to move the cursor.\n\nTap for a left click. Tap with two fingers for a right click.\n\nSlide two fingers to scroll. Hold Left click while moving your finger to drag.") },
+        confirmButton = { TextButton(onClick = { help = false }) { Text("Got it") } })
 }
 
 /** Press and hold to drag; tap to click. */
@@ -204,7 +247,8 @@ private fun RowScope.MouseButton(client: Remote, label: String, button: String) 
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .weight(1f)
-            .height(64.dp)
+            .height(56.dp)
+            .semantics { role = Role.Button; onClick(label = label) { client.command("CLICK $button"); true } }
             .clip(RoundedCornerShape(20.dp))
             .background(
                 if (pressed) MaterialTheme.colorScheme.primary
@@ -215,9 +259,12 @@ private fun RowScope.MouseButton(client: Remote, label: String, button: String) 
                     pressed = true
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     client.command("DOWN $button")
-                    tryAwaitRelease()
-                    client.command("UP $button")
-                    pressed = false
+                    try {
+                        tryAwaitRelease()
+                    } finally {
+                        client.command("UP $button")
+                        pressed = false
+                    }
                 })
             },
     ) {
@@ -246,7 +293,7 @@ private fun KeysTab(client: Remote) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
     ) {
-        SectionTitle("Type on your PC")
+        LtSectionTitle("Keyboard", "Type text, use shortcuts or send your clipboard.")
         if (client.isBasic) {
             Text(
                 "Bluetooth mode types English letters, numbers and symbols (US keyboard layout).",
@@ -454,16 +501,19 @@ private fun PowerTab(client: Remote) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
     ) {
-        SectionTitle("Power")
+        LtSectionTitle("Power", "Lock, sleep, restart or shut down your PC.")
         if (client.isBasic) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BigButton("🔒", PowerAction.Lock.label) { perform(PowerAction.Lock) }
+                BigButton("🌙", PowerAction.Sleep.label, enabled = false) {}
             }
-            Text(
-                "In Bluetooth mode only Lock is available. Sleep, restart and shut down need the LazyTap app on your PC.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BigButton("🔄", PowerAction.Restart.label, enabled = false) {}
+                BigButton("⏻", PowerAction.Shutdown.label, enabled = false) {}
+            }
+            Text("Bluetooth keyboard mode can lock the PC. Sleep, Restart, Shut down and timers require a connection to the LazyTap Windows agent.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BigButton("🔒", PowerAction.Lock.label) { perform(PowerAction.Lock) }
@@ -555,8 +605,8 @@ private fun TimerCard(client: Remote) {
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = action == "SLEEP", onClick = { action = "SLEEP" }, label = { Text("🌙 Sleep") })
-                    FilterChip(selected = action == "SHUTDOWN", onClick = { action = "SHUTDOWN" }, label = { Text("⏻ Shut down") })
+                    FilterChip(selected = action == "SLEEP", onClick = { action = "SLEEP" }, label = { Text("Sleep") })
+                    FilterChip(selected = action == "SHUTDOWN", onClick = { action = "SHUTDOWN" }, label = { Text("Shut down") })
                 }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -585,6 +635,7 @@ private fun RowScope.BigButton(
     icon: String,
     label: String,
     primary: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -592,17 +643,19 @@ private fun RowScope.BigButton(
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         onClick()
     }
-    val modifier = Modifier.weight(1f).height(88.dp)
+    val modifier = Modifier.weight(1f).heightIn(min = 88.dp)
     val content: @Composable RowScope.() -> Unit = {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(icon, style = MaterialTheme.typography.headlineSmall)
+            LtIcon(when (icon) {
+                "🔒" -> LtSymbol.Lock; "🌙" -> LtSymbol.Moon; "🔄" -> LtSymbol.Refresh; else -> LtSymbol.Power
+            }, size = 26.dp)
             Text(label, style = MaterialTheme.typography.labelMedium)
         }
     }
     if (primary) {
-        Button(onClick = click, modifier = modifier, shape = RoundedCornerShape(24.dp), content = content)
+        Button(onClick = click, enabled = enabled, modifier = modifier, shape = RoundedCornerShape(24.dp), content = content)
     } else {
-        FilledTonalButton(onClick = click, modifier = modifier, shape = RoundedCornerShape(24.dp), content = content)
+        FilledTonalButton(onClick = click, enabled = enabled, modifier = modifier, shape = RoundedCornerShape(24.dp), content = content)
     }
 }
 

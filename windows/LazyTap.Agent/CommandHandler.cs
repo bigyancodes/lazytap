@@ -38,6 +38,32 @@ internal sealed class CommandHandler
                 case "SCROLL":
                     if (int.TryParse(argument, out var amount)) InputService.Scroll(amount);
                     break;
+                case "MOVEAT":  // "MOVEAT <monitor> <x 0-1> <y 0-1>" (Screen tab)
+                case "CLICKAT": // "CLICKAT <monitor> <x 0-1> <y 0-1> [L|R|D]" (D = double-click)
+                {
+                    var at = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    if (at.Length >= 3 &&
+                        int.TryParse(at[0], out var atMonitor) &&
+                        double.TryParse(at[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var atX) &&
+                        double.TryParse(at[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var atY))
+                    {
+                        InputService.MoveTo(atMonitor, atX, atY);
+                        if (command == "CLICKAT")
+                        {
+                            var atButton = at.Length > 3 ? at[3] : "L";
+                            if (atButton == "D")
+                            {
+                                InputService.Click("L");
+                                InputService.Click("L");
+                            }
+                            else
+                            {
+                                InputService.Click(atButton);
+                            }
+                        }
+                    }
+                    return null;
+                }
                 case "MOVE": // used over Bluetooth, where there's no UDP: "MOVE dx dy"
                 {
                     var parts = argument.Split(' ');

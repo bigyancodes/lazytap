@@ -26,7 +26,7 @@ internal sealed class PairingForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(420, 650);
+        ClientSize = new Size(420, 680);
         BackColor = Color.White;
         Font = new Font("Segoe UI", 10f);
 
@@ -93,7 +93,18 @@ internal sealed class PairingForm : Form
             Size = new Size(380, 48),
         };
 
-        Controls.AddRange([logo, title, steps, _qr, _expiry, copy, note]);
+        var getApp = new LinkLabel
+        {
+            Text = "Don't have LazyTap on your phone yet? Get it here",
+            Font = new Font("Segoe UI", 9f),
+            TextAlign = ContentAlignment.MiddleCenter,
+            LinkColor = Color.FromArgb(0x8A, 0x16, 0xF0),
+            Location = new Point(20, 634),
+            Size = new Size(380, 24),
+        };
+        getApp.LinkClicked += (_, _) => Links.Open(Links.Website);
+
+        Controls.AddRange([logo, title, steps, _qr, _expiry, copy, note, getApp]);
 
         _timer = new System.Windows.Forms.Timer { Interval = 1000 };
         _timer.Tick += (_, _) => UpdateExpiry();

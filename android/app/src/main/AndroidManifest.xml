@@ -42,6 +42,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Quick Settings tile / widget: open and connect to the last PC -->
+            <intent-filter>
+                <action android:name="com.bigyancodes.lazytap.action.OPEN_AND_CONNECT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- "Send to PC" in the share menu: links open on the PC, text goes to its clipboard -->
@@ -85,6 +90,7 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.bigyancodes.lazytap.widget.COMMAND" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

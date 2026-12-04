@@ -105,6 +105,23 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Set by the Quick Settings tile and the widget: connect to the last PC on open. */
         const val EXTRA_CONNECT = "com.bigyancodes.lazytap.CONNECT"
+
+        /** Action of [connectIntent] (declared in the manifest, so the intent matches a filter). */
+        const val ACTION_CONNECT = "com.bigyancodes.lazytap.action.OPEN_AND_CONNECT"
+
+        /** Opens LazyTap and connects to the last PC. */
+        fun connectIntent(context: Context): Intent =
+            Intent(ACTION_CONNECT)
+                .setClass(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(EXTRA_CONNECT, true)
+
+        /** Just opens LazyTap, like tapping its icon. */
+        fun openIntent(context: Context): Intent =
+            Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setClass(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

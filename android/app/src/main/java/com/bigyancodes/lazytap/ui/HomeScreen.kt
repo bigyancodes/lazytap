@@ -1,5 +1,9 @@
 package com.bigyancodes.lazytap.ui
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.ui.text.style.TextOverflow
+
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.Image
@@ -40,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bigyancodes.lazytap.LazyTap
 import com.bigyancodes.lazytap.R
 import com.bigyancodes.lazytap.data.PairedPc
@@ -68,6 +73,9 @@ fun HomeScreen(
     var showPasteDialog by remember { mutableStateOf(false) }
     var forgetCandidate by remember { mutableStateOf<PairedPc?>(null) }
 
+    val settings = remember { LazyTap.settings(context) }
+    val tipDismissed by settings.backgroundTipDismissed.collectAsStateWithLifecycle()
+
     val busy = state is ConnectionState.Connecting
     val phoneName = Build.MODEL ?: "Android phone"
 
@@ -94,138 +102,90 @@ fun HomeScreen(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+        Modifier.fillMaxSize().systemBarsPadding().imePadding()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Spacer(Modifier.height(24.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                painter = painterResource(R.drawable.lt_logo_mark),
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "LazyTap",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = "Stay lazy. Tap it.",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            TextButton(onClick = onOpenSettings) {
-                Text("⚙", style = MaterialTheme.typography.headlineSmall)
-            }
+            Image(painterResource(R.drawable.lt_logo_mark), null, Modifier.size(36.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("LazyTap", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            LtIconButton(LtSymbol.Settings, "Settings", onOpenSettings)
         }
-        Spacer(Modifier.height(32.dp))
 
-        // ----- Status -----
-        when (state) {
-            is ConnectionState.Connecting -> Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(12.dp))
-                Text(state.label, style = MaterialTheme.typography.bodyLarge)
-            }
-            is ConnectionState.Failed -> Text(
-                state.message,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            else -> Unit
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (pcs.isEmpty()) "Your PC.\nWithin reach." else "Ready when\nyou are.",
+                style = MaterialTheme.typography.displaySmall)
+            Text(if (pcs.isEmpty()) "A trackpad, keyboard and media remote.\nAll from the comfort of your phone."
+                else "Choose a computer and settle in.",
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        message?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-        }
-        if (busy || state is ConnectionState.Failed || message != null) Spacer(Modifier.height(16.dp))
 
-        // ----- Paired PCs -----
-        if (pcs.isEmpty()) {
-            Text("Let's pair your PC", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "1. On your PC, start LazyTap Agent. A QR code appears.\n" +
-                    "   (Already running? Right-click the purple tray icon → Pair new phone.)\n" +
-                    "2. Tap Scan QR code below and point your camera at it.\n" +
-                    "3. Keep your phone and PC on the same Wi-Fi.",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        } else {
-            Text("Your PCs", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(8.dp))
-            pcs.forEach { pc ->
-                PcCard(
-                    pc = pc,
-                    enabled = !busy,
-                    onConnect = {
-                        message = null
-                        client.connect(pc, store)
-                    },
-                    onForget = { forgetCandidate = pc },
-                )
-                Spacer(Modifier.height(12.dp))
+        if (busy) {
+            LtCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    Text((state as ConnectionState.Connecting).label, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
-
-        Spacer(Modifier.height(24.dp))
-
-        Button(
-            onClick = {
-                scanQrCode(
-                    context = context,
-                    onResult = { startPairing(it) },
-                    onError = { message = it },
-                )
-            },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-        ) {
-            Text(if (pcs.isEmpty()) "Scan QR code" else "Pair another PC", style = MaterialTheme.typography.titleMedium)
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = { showPasteDialog = true },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-            Text("Paste pairing link instead")
-        }
-
-        Spacer(Modifier.height(24.dp))
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text("No LazyTap on that computer?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Use your phone as a Bluetooth keyboard, mouse and media remote on any PC, Mac or TV. Nothing to install.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = onOpenBluetooth, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text("Bluetooth mode")
+        val error = message ?: (state as? ConnectionState.Failed)?.message
+        if (error != null) {
+            Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(20.dp)) {
+                Row(Modifier.padding(18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LtIcon(LtSymbol.Info)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Let's get you connected", style = MaterialTheme.typography.titleSmall)
+                        Text(error, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-        Text(
-            "🔒 Everything stays on your Wi-Fi or Bluetooth and is encrypted. No account, no cloud.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
+        if (pcs.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Your computers", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text("${pcs.size} saved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                pcs.forEach { pc ->
+                    PcCard(pc, !busy, onConnect = { message = null; client.connect(pc, store) }, onForget = { forgetCandidate = pc })
+                }
+            }
+        } else {
+            LtCard {
+                Text("A little setup. A lot less reaching.", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                SetupStep("1", "Start the PC app", "Open LazyTap Agent on your Windows PC.")
+                SetupStep("2", "Find your QR code", "Right-click the tray icon → Pair new phone.")
+                SetupStep("3", "Scan and settle in", "Keep both devices on the same Wi-Fi.")
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                scanQrCode(context, { startPairing(it) }, { message = it })
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                LtIcon(if (pcs.isEmpty()) LtSymbol.Qr else LtSymbol.Plus)
+                Spacer(Modifier.width(10.dp))
+                Text(if (pcs.isEmpty()) "Pair my PC" else "Add a computer")
+            }
+            TextButton(onClick = { showPasteDialog = true }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Use a pairing link instead")
+            }
+        }
+
+        LtToolRow(LtSymbol.Bluetooth, "Just Bluetooth", "Keyboard and mouse. No PC app needed.") {
+            if (!busy) onOpenBluetooth()
+        }
+        if (pcs.isNotEmpty() && BackgroundHelp.isStrictBrand && !tipDismissed) {
+            BackgroundHelpCard(onDismiss = { settings.setBackgroundTipDismissed(true) })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            LtIcon(LtSymbol.Shield, size = 16.dp)
+            Spacer(Modifier.width(8.dp))
+            Text("Private by design. No account. No cloud.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(8.dp))
     }
 
     if (showPasteDialog) {
@@ -258,26 +218,43 @@ fun HomeScreen(
 }
 
 @Composable
-private fun PcCard(pc: PairedPc, enabled: Boolean, onConnect: () -> Unit, onForget: () -> Unit) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("💻  ${pc.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    pc.hosts.firstOrNull() ?: "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+private fun SetupStep(number: String, title: String, detail: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
+            Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                Text(number, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
-            TextButton(onClick = onForget, enabled = enabled) { Text("Forget") }
-            Button(onClick = onConnect, enabled = enabled) { Text("Connect") }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun PcCard(pc: PairedPc, enabled: Boolean, onConnect: () -> Unit, onForget: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    LtCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(16.dp)) {
+                Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) { LtIcon(LtSymbol.Screen) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(pc.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                LtStatus("Saved computer", active = false)
+            }
+            Box {
+                LtIconButton(LtSymbol.More, "Options for ${pc.name}", { menu = true })
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem(text = { Text("Forget computer") }, enabled = enabled, onClick = { menu = false; onForget() })
+                }
+            }
+        }
+        Button(onClick = onConnect, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Text("Connect")
+            Spacer(Modifier.width(8.dp))
+            LtIcon(LtSymbol.Chevron, size = 18.dp)
         }
     }
 }

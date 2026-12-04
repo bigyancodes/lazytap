@@ -1,5 +1,26 @@
 # LazyTap version history
 
+## v1.1.0 — Live screen view
+
+- New **Screen** tab: see the PC's screen live on your phone.
+  - Tap the picture to click there, hold to right-click, tap twice to double-click, pinch to zoom.
+  - Full-screen landscape view, a typing bar, and a monitor switch for PCs with several screens.
+  - Quality presets: Data saver, Smooth (default) and Sharp. Bluetooth starts on Data saver.
+- Built to be light and real-time: the PC only sends pictures that changed, waits for the phone to show each one (no growing delay), and sends the mouse pointer separately so it moves smoothly.
+- Privacy: the PC shows a notification when its screen is being viewed, and "Allow phones to view the screen" in the tray menu turns it off. Streaming stops as soon as the Screen tab or the app is closed.
+
+- Android controls: all six sections stay visible, Fullscreen and Esc are pinned on Media, and Power directly exposes Lock, Sleep, Restart and Shut down. Agent-only actions are visibly disabled with an explanation in keyboard-only Bluetooth mode.
+
+## v1.0.0 — Free release
+
+Everything in LazyTap is free: no ads, no account and no in-app purchases.
+
+- Windows installer (`LazyTap-Setup-1.0.0.exe`): Start-menu shortcut, start with Windows, firewall rule, clean uninstall. No .NET install needed.
+- "Get the phone app" link in the tray menu and pairing window.
+- Android app targets Android 16 (API 36) and has an optimised, signed release build for Google Play.
+- "Stay connected with the screen off" helper with steps for Xiaomi, Samsung, Oppo, Vivo, Huawei and others.
+- Website, privacy policy, Google Play listing text and a step-by-step release guide (`docs/RELEASE.md`).
+
 ## v0.6.0 — Customization and PC integration
 
 - Per-app volume mixer and mute controls.
@@ -45,4 +66,4 @@ Source snapshot: `674ccf29d434623100081ed72aaa005ce7125edb`.
 
 See [GitHub Releases](https://github.com/bigyancodes/lazytap/releases).
 
-The v0.6.0 APK is a debug-signed Android testing build. The Windows x64 agent package requires the .NET 10 Desktop Runtime. Historical releases provide their original source snapshots; historical binaries are not attached.
+From v1.0.0, the Windows installer is self-contained (no .NET needed) and the APK is release-signed. The v0.6.0 APK is a debug-signed Android testing build, and the v0.6.0 Windows x64 agent package requires the .NET 10 Desktop Runtime. Historical releases provide their original source snapshots; historical binaries are not attached.

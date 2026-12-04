@@ -4,7 +4,13 @@
 
 **Stay lazy. Tap it.** Control your Windows PC from your Android phone: trackpad, keyboard, media, volume and power. Fast, private, no ads, no account, no cloud.
 
-> **Status: v0.6.** Per-app volume mixer, your own custom buttons, "Send to PC" from the share menu, clipboard both ways, external monitor brightness, settings and a welcome tour. Also: lock-screen controls, auto-reconnect, tile, widget, Slides, timer, Bluetooth, encrypted pairing.
+> **Status: v1.1, free for everyone.** New: live screen view with tap-to-click. Windows installer, Android release build, website and privacy policy are ready; see [docs/RELEASE.md](docs/RELEASE.md) for publishing. Everything is free: no ads, no account, no in-app purchases.
+
+## Download
+
+- **Website:** https://bigyancodes.github.io/lazytap/
+- **Windows 10/11:** `LazyTap-Setup-x.y.z.exe` from [Releases](https://github.com/bigyancodes/lazytap/releases/latest) (no .NET needed)
+- **Android 9+:** `LazyTap-x.y.z.apk` from [Releases](https://github.com/bigyancodes/lazytap/releases/latest) (Google Play coming soon)
 
 ## Features
 
@@ -25,6 +31,7 @@
 | Quick Settings tile (v0.5) | Tap to connect to your PC (opens LazyTap), tap again to disconnect |
 | Widget (v0.5) | Home-screen widget: now playing, play/pause, next/previous, volume, mute, lock |
 | Slides (v0.5) | Presentation mode: huge Next/Back buttons, start show (F5) / from current slide, black/white screen, timer; volume buttons flip slides |
+| Screen (v1.1) | See your PC's screen live on the phone. Tap to click there, hold to right-click, pinch to zoom, full-screen landscape view, multi-monitor, typing bar. Light on CPU and data: only changed frames are sent and they adapt to your connection. The PC shows a notice when it's being viewed and can turn this off |
 | App volumes (v0.6) | Volume mixer: a slider and mute button for each app (Spotify, Chrome, games…) |
 | My buttons (v0.6) | Make your own buttons: a shortcut (Ctrl+Shift+T), text you type often, or a website to open |
 | Send to PC (v0.6) | Share a link from any app → **Send to PC** opens it on the PC; shared text goes to the PC's clipboard |
@@ -97,7 +104,9 @@ lazytap/
 │  └─ ui/                    HomeScreen, BluetoothModeScreen, RemoteScreen, MediaTab, Trackpad, theme
 ├─ windows/
 │  ├─ run-agent.bat          build + start the agent
-│  ├─ publish.bat            make a single LazyTapAgent.exe
+│  ├─ publish.bat            make a single self-contained LazyTapAgent.exe
+│  ├─ build-installer.bat    make LazyTap-Setup.exe (needs Inno Setup)
+│  ├─ installer/LazyTap.iss  the installer script
 │  ├─ allow-firewall.ps1     open the ports manually (admin)
 │  └─ LazyTap.Agent/
 │     ├─ TrayApp.cs          tray icon + menu
@@ -125,7 +134,8 @@ The agent's files live in `%LOCALAPPDATA%\LazyTap\`: `identity.bin`, `devices.js
 
 | Problem | Fix |
 | --- | --- |
-| "Your PC didn't answer" | Is the purple tray icon there? Same Wi-Fi? Is the Wi-Fi set to **Private** in Windows settings? Run `windows\allow-firewall.ps1` as admin. |
+| "Your PC didn't answer" | Is the purple tray icon there? Same Wi-Fi? Is the Wi-Fi set to **Private** in Windows settings? (The installer adds the firewall rule; for a dev build, run `windows\allow-firewall.ps1` as admin.) |
+| Disconnects when the phone screen is off | Xiaomi, Samsung, Oppo, Vivo… stop background apps. In the app: ⚙ Settings → "Stay connected with the screen off". |
 | "Security check failed" | The PC's identity changed (e.g. you deleted `%LOCALAPPDATA%\LazyTap`). On the phone tap **Forget**, then pair again. |
 | "This phone isn't paired… any more" | It was removed in *Paired phones*. Pair again. |
 | QR scanner doesn't open | It needs Google Play services. Use **Copy pairing link** on the PC and **Paste pairing link** on the phone. |
@@ -139,4 +149,5 @@ The agent's files live in `%LOCALAPPDATA%\LazyTap\`: `identity.bin`, `devices.js
 - [x] v0.4: Bluetooth + zero-install Bluetooth keyboard/mouse mode
 - [x] v0.5: Logo, background connection with notification/lock-screen media controls, auto-reconnect, Quick Settings tile, widget, Slides mode, sleep/shutdown timer
 - [x] v0.6: Welcome tour, settings, per-app volume mixer, custom buttons, Send to PC, clipboard, external monitor brightness
-- [ ] v1.0: Windows installer + code signing, Microsoft Store / winget, Play Store listing, Pro unlock
+- [x] v1.0: Windows installer, Android 16 + release build, background-use helper for Xiaomi/Samsung/etc., website, privacy policy, Play Store listing
+- [ ] Next: publish on Google Play, code-signed installer, winget

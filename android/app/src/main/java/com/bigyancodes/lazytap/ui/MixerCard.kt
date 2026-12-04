@@ -1,5 +1,8 @@
 package com.bigyancodes.lazytap.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.*
+
 import android.os.SystemClock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +42,8 @@ private const val APP_SLIDER_SEND_MS = 60L
 
 /** The PC's volume mixer: a slider and mute button per app (Spotify, Chrome, games…). */
 @Composable
-fun AppVolumesCard(client: Remote) {
-    var open by rememberSaveable { mutableStateOf(false) }
+fun AppVolumesCard(client: Remote, initiallyExpanded: Boolean = false) {
+    var open by rememberSaveable(initiallyExpanded) { mutableStateOf(initiallyExpanded) }
     val apps by client.mixer.collectAsStateWithLifecycle()
 
     // Only ask the PC while the list is open.
@@ -59,11 +62,11 @@ fun AppVolumesCard(client: Remote) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().clickable { open = !open },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { stateDescription = if (open) "Expanded" else "Collapsed" }.clickable(role = Role.Button, onClickLabel = "Toggle app volume mixer") { open = !open },
             ) {
                 Text("App volumes", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.weight(1f))
-                Text(if (open) "Hide ▲" else "Show ▼", style = MaterialTheme.typography.labelLarge)
+                Text(if (open) "Hide" else "Show", style = MaterialTheme.typography.labelLarge)
             }
             if (open) {
                 val list = apps
@@ -97,7 +100,7 @@ private fun AppVolumeRow(client: Remote, app: AppVolume) {
                 fontWeight = if (app.active) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { contentDescription = "Volume for ${app.name}" },
             )
             Text(
                 "${(value * 100).roundToInt()}%" + if (app.muted) " · muted" else "",
@@ -106,7 +109,7 @@ private fun AppVolumeRow(client: Remote, app: AppVolume) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { client.command("APPMUTE ${app.id} ${if (app.muted) "OFF" else "ON"}") }) {
-                Text(if (app.muted || app.level == 0) "🔇" else "🔊", style = MaterialTheme.typography.titleMedium)
+                LtIcon(if (app.muted || app.level == 0) LtSymbol.Mute else LtSymbol.Volume, if (app.muted) "Unmute ${app.name}" else "Mute ${app.name}")
             }
             Slider(
                 value = value,
@@ -123,7 +126,7 @@ private fun AppVolumeRow(client: Remote, app: AppVolume) {
                     client.command("MIXER")
                     dragging = null
                 },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { contentDescription = "Volume for ${app.name}" },
             )
         }
     }

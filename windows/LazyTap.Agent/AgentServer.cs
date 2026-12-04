@@ -59,6 +59,9 @@ internal sealed class AgentServer
     /// <summary>Raised on a network thread: (phone name, connected?).</summary>
     public event Action<string, bool>? ConnectionChanged;
 
+    /// <summary>A phone started (true) or stopped (false) viewing the screen.</summary>
+    public event Action<string, bool>? ScreenViewChanged;
+
     public AgentServer(AgentIdentity identity, DeviceStore devices, PairingService pairing)
     {
         _identity = identity;
@@ -225,6 +228,7 @@ internal sealed class AgentServer
 
         using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         Task? pusher = null;
+        ScreenStreamer? screen = null;
         try
         {
             await SendAsync(
@@ -237,6 +241,41 @@ internal sealed class AgentServer
                 var line = await reader.ReadLineAsync(ct);
                 if (line is null) break;
                 if (line.Length == 0) continue;
+
+                // ----- Screen viewing (Screen tab) -----
+                if (line == "VIEWACK" || line.StartsWith("VIEWACK ", StringComparison.Ordinal))
+                {
+                    screen?.Acknowledge();
+                    continue;
+                }
+                if (line.StartsWith("VIEW ", StringComparison.Ordinal))
+                {
+                    var view = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    var action = view.Length > 1 ? view[1] : "";
+                    if (action == "START")
+                    {
+                        if (!AgentSettings.AllowScreenView)
+                        {
+                            await SendAsync("VIEWDENIED");
+                            continue;
+                        }
+                        screen ??= new ScreenStreamer(SendAsync, close, slowLink: bluetooth);
+                        var wasRunning = screen.IsRunning;
+                        screen.Start(ScreenStreamer.Options.Parse(view[1..]));
+                        if (!wasRunning)
+                        {
+                            Log.Info($"Screen viewing started by {session.DeviceName}");
+                            ScreenViewChanged?.Invoke(session.DeviceName, true);
+                        }
+                    }
+                    else if (action == "STOP" && screen is { IsRunning: true })
+                    {
+                        screen.Stop();
+                        Log.Info($"Screen viewing stopped by {session.DeviceName}");
+                        ScreenViewChanged?.Invoke(session.DeviceName, false);
+                    }
+                    continue;
+                }
 
                 if (line == "SUBSCRIBE")
                 {
@@ -253,6 +292,11 @@ internal sealed class AgentServer
         finally
         {
             sessionCts.Cancel();
+            if (screen is not null)
+            {
+                if (screen.IsRunning) ScreenViewChanged?.Invoke(session.DeviceName, false);
+                screen.Dispose();
+            }
             if (pusher is not null) await pusher;
             _sessions.TryRemove(session.Id, out _);
             Log.Info($"Disconnected: {session.DeviceName} ({label})");

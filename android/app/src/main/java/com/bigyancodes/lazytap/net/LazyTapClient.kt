@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.IOException
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.ConnectException
@@ -93,6 +94,7 @@ class LazyTapClient(private val appContext: Context) : Remote {
         private const val PING_INTERVAL_MS = 2_000L
         /** Pings in a row with no answer before we call the link dead (~8 s of the phone being awake). */
         private const val MAX_UNANSWERED_PINGS = 4
+        private const val DATA_SILENCE_MS = 6_000L
         private const val UDP_PORT = 47801
         private const val PACKET_SIZE = 32
         private const val VIA_WIFI = "Wi-Fi"
@@ -104,8 +106,24 @@ class LazyTapClient(private val appContext: Context) : Remote {
     }
 
     /** Line-based text over any byte stream (TLS socket or Bluetooth socket). */
+    /** Remembers when the last bytes arrived, even in the middle of a long line (a screen picture). */
+    private class ActivityInputStream(inner: InputStream) : FilterInputStream(inner) {
+        @Volatile
+        var lastReadAt: Long = SystemClock.elapsedRealtime()
+            private set
+
+        override fun read(): Int = super.read().also { if (it >= 0) lastReadAt = SystemClock.elapsedRealtime() }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int =
+            super.read(b, off, len).also { if (it > 0) lastReadAt = SystemClock.elapsedRealtime() }
+    }
+
     private class Io(input: InputStream, output: OutputStream, private val closer: () -> Unit) {
-        val reader: BufferedReader = input.bufferedReader(Charsets.UTF_8)
+        private val activity = ActivityInputStream(input)
+        val reader: BufferedReader = activity.bufferedReader(Charsets.UTF_8)
+
+        /** SystemClock.elapsedRealtime() of the last data received. */
+        val lastReadAt: Long get() = activity.lastReadAt
         private val writer: BufferedWriter = output.bufferedWriter(Charsets.UTF_8)
 
         fun send(line: String) {
@@ -179,6 +197,15 @@ class LazyTapClient(private val appContext: Context) : Remote {
 
     private val _mixer = MutableStateFlow<List<AppVolume>?>(null)
     override val mixer: StateFlow<List<AppVolume>?> = _mixer.asStateFlow()
+
+    private val _screenFrame = MutableStateFlow<ScreenFrame?>(null)
+    override val screenFrame: StateFlow<ScreenFrame?> = _screenFrame.asStateFlow()
+
+    private val _screenCursor = MutableStateFlow<ScreenCursor?>(null)
+    override val screenCursor: StateFlow<ScreenCursor?> = _screenCursor.asStateFlow()
+
+    private val _screenDenied = MutableStateFlow(false)
+    override val screenDenied: StateFlow<Boolean> = _screenDenied.asStateFlow()
 
     private val _pcClipboard = MutableSharedFlow<String>(extraBufferCapacity = 4)
     override val pcClipboard: SharedFlow<String> = _pcClipboard.asSharedFlow()
@@ -330,11 +357,34 @@ class LazyTapClient(private val appContext: Context) : Remote {
         }
     }
 
+    /** FRAME <id> <monitor> <monitorCount> <width> <height> <base64 jpeg> */
+    private fun handleFrame(line: String) {
+        val parts = line.split(' ', limit = 7)
+        if (parts.size < 7) return
+        val id = parts[1].toLongOrNull() ?: return
+        val bytes = runCatching { Base64.decode(parts[6], Base64.NO_WRAP) }.getOrNull() ?: return
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        // Acknowledge after decoding, so a slow phone gets fewer frames instead of a growing delay.
+        session?.outbox?.trySend("VIEWACK $id")
+        if (bitmap == null) return
+        _screenDenied.value = false
+        _screenFrame.value = ScreenFrame(
+            id = id,
+            monitor = parts[2].toIntOrNull() ?: 0,
+            monitorCount = parts[3].toIntOrNull() ?: 1,
+            bitmap = bitmap,
+            bytes = bytes.size,
+        )
+    }
+
     private fun clearLiveState() {
         _pingMs.value = null
         _pcState.value = null
         _artwork.value = null
         _mixer.value = null
+        _screenFrame.value = null
+        _screenCursor.value = null
+        _screenDenied.value = false
         synchronized(motionLock) { pendingX = 0f; pendingY = 0f; pendingScroll = 0f }
     }
 
@@ -394,7 +444,11 @@ class LazyTapClient(private val appContext: Context) : Remote {
                 val liveness = launch {
                     while (isActive) {
                         delay(1_000)
-                        if (unanswered.get() > MAX_UNANSWERED_PINGS) {
+                        // Dead = pings unanswered AND nothing at all arriving (a big screen picture
+                        // still on its way over Bluetooth keeps the link alive).
+                        if (unanswered.get() > MAX_UNANSWERED_PINGS &&
+                            SystemClock.elapsedRealtime() - io.lastReadAt > DATA_SILENCE_MS
+                        ) {
                             io.close()
                             break
                         }
@@ -454,6 +508,17 @@ class LazyTapClient(private val appContext: Context) : Remote {
             line.startsWith("STATE ") -> fromBase64(line.substring(6))
                 ?.let { PcState.parse(it, SystemClock.elapsedRealtime()) }
                 ?.let { _pcState.value = it }
+
+            line.startsWith("FRAME ") -> handleFrame(line)
+
+            line.startsWith("CURSOR ") -> {
+                val parts = line.split(' ')
+                val x = parts.getOrNull(1)?.toFloatOrNull()
+                val y = parts.getOrNull(2)?.toFloatOrNull()
+                _screenCursor.value = if (x != null && y != null && x >= 0f && y >= 0f) ScreenCursor(x, y) else null
+            }
+
+            line == "VIEWDENIED" -> _screenDenied.value = true
 
             line.startsWith("MIXER ") -> fromBase64(line.substring(6))
                 ?.let(AppVolume::parseList)

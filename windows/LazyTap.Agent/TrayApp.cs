@@ -31,6 +31,16 @@ internal sealed class TrayApp : ApplicationContext
         _status = new ToolStripMenuItem("Starting…") { Enabled = false };
         var autostart = new ToolStripMenuItem("Start with Windows") { CheckOnClick = true, Checked = Autostart.IsEnabled };
         autostart.CheckedChanged += (_, _) => Autostart.Set(autostart.Checked);
+        var allowScreen = new ToolStripMenuItem("Allow phones to view the screen")
+        {
+            CheckOnClick = true,
+            Checked = AgentSettings.AllowScreenView,
+        };
+        allowScreen.CheckedChanged += (_, _) =>
+        {
+            AgentSettings.AllowScreenView = allowScreen.Checked;
+            Log.Info($"Screen viewing {(allowScreen.Checked ? "allowed" : "turned off")}");
+        };
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(_status);
@@ -39,6 +49,8 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add("Paired phones…", null, (_, _) => ShowDevices());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(autostart);
+        menu.Items.Add(allowScreen);
+        menu.Items.Add("Get the phone app…", null, (_, _) => Links.Open(Links.Website));
         menu.Items.Add("Open log", null, (_, _) => OpenLog());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit LazyTap", null, (_, _) => ExitThread());
@@ -53,6 +65,12 @@ internal sealed class TrayApp : ApplicationContext
         _tray.DoubleClick += (_, _) => ShowPairing();
 
         _server.ConnectionChanged += (name, connected) => Post(() => OnConnectionChanged(name, connected));
+        _server.ScreenViewChanged += (name, viewing) => Post(() =>
+        {
+            // Always tell the person at the PC when their screen is being watched.
+            if (viewing) Notify("📺 Screen is being viewed", $"{name} is viewing this screen. Turn it off any time in the LazyTap menu.");
+            _tray.Text = viewing ? "LazyTap Agent: screen is being viewed" : "LazyTap Agent";
+        });
         _pairing.Paired += name => Post(() =>
         {
             _pairingForm?.Close();

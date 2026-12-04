@@ -51,6 +51,10 @@ class Settings(context: Context) {
     private val _welcomeDone = MutableStateFlow(prefs.getBoolean(KEY_WELCOME, false))
     val welcomeDone: StateFlow<Boolean> = _welcomeDone.asStateFlow()
 
+    private val _backgroundTipDismissed = MutableStateFlow(prefs.getBoolean(KEY_BG_TIP, false))
+    /** The "stay connected with the screen off" tip on the home screen was closed. */
+    val backgroundTipDismissed: StateFlow<Boolean> = _backgroundTipDismissed.asStateFlow()
+
     private val _customButtons = MutableStateFlow(loadButtons())
     val customButtons: StateFlow<List<CustomButton>> = _customButtons.asStateFlow()
 
@@ -82,6 +86,11 @@ class Settings(context: Context) {
     fun setWelcomeDone(value: Boolean) {
         _welcomeDone.value = value
         prefs.edit().putBoolean(KEY_WELCOME, value).apply()
+    }
+
+    fun setBackgroundTipDismissed(value: Boolean) {
+        _backgroundTipDismissed.value = value
+        prefs.edit().putBoolean(KEY_BG_TIP, value).apply()
     }
 
     /** Adds a button, or replaces the one with the same id. */
@@ -133,5 +142,6 @@ class Settings(context: Context) {
         const val KEY_SCREEN_ON = "keep_screen_on"
         const val KEY_WELCOME = "welcome_done"
         const val KEY_BUTTONS = "custom_buttons"
+        const val KEY_BG_TIP = "background_tip_dismissed"
     }
 }

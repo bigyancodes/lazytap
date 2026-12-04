@@ -1,11 +1,19 @@
 @echo off
-REM Makes a single LazyTapAgent.exe in windows\publish\ that you can copy anywhere.
-REM The PC running it needs the free ".NET 10 Desktop Runtime" (not the full SDK).
+REM Makes one LazyTapAgent.exe in windows\publish\ that runs on any 64-bit Windows 10/11 PC.
+REM It's "self-contained": the PC does NOT need .NET installed.
 cd /d "%~dp0LazyTap.Agent"
-dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o "..\publish"
+dotnet publish -c Release -r win-x64 --self-contained true ^
+  -p:PublishSingleFile=true ^
+  -p:IncludeNativeLibrariesForSelfExtract=true ^
+  -p:EnableCompressionInSingleFile=true ^
+  -p:DebugType=none ^
+  -o "..\publish"
 if errorlevel 1 (
-  echo Publish failed - send the errors to Claude.
-) else (
-  echo Done: windows\publish\LazyTapAgent.exe
+  echo.
+  echo Publish failed - copy the errors above and send them to Claude.
+  if /i not "%~1"=="nopause" pause
+  exit /b 1
 )
-pause
+echo.
+echo Done: windows\publish\LazyTapAgent.exe
+if /i not "%~1"=="nopause" pause

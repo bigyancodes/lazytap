@@ -20,6 +20,7 @@ import com.bigyancodes.lazytap.net.PcState
 class RemoteWidget : AppWidgetProvider() {
 
     companion object {
+        /** Also declared in the manifest, so this intent matches the receiver's filter. */
         private const val ACTION_COMMAND = "com.bigyancodes.lazytap.widget.COMMAND"
         private const val EXTRA_COMMAND = "command"
 
@@ -88,9 +89,7 @@ class RemoteWidget : AppWidgetProvider() {
             PendingIntent.getActivity(
                 context,
                 100,
-                Intent(context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(MainActivity.EXTRA_CONNECT, true),
+                MainActivity.connectIntent(context),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
     }

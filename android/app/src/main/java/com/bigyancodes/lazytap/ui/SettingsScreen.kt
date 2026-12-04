@@ -1,5 +1,12 @@
 package com.bigyancodes.lazytap.ui
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.*
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,8 +42,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bigyancodes.lazytap.LazyTap
 import com.bigyancodes.lazytap.data.Settings
 
-private const val GITHUB_URL = "https://github.com/bigyancodes/lazytap"
+private const val WEBSITE_URL = "https://bigyancodes.github.io/lazytap/"
+private const val ISSUES_URL = "https://github.com/bigyancodes/lazytap/issues"
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onShowWelcome: () -> Unit) {
     val context = LocalContext.current
@@ -60,16 +69,17 @@ fun SettingsScreen(onBack: () -> Unit, onShowWelcome: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← Back") }
-            Spacer(Modifier.width(4.dp))
-            Text("Settings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            LtIconButton(LtSymbol.Back, "Back", onBack)
+            Spacer(Modifier.width(8.dp))
+            Text("Settings", style = MaterialTheme.typography.titleLarge)
         }
+        LtSectionTitle("Your remote, your way.", "A few thoughtful touches make it feel like yours.")
 
         SettingsCard("Look") {
             Text("Theme", style = MaterialTheme.typography.bodyLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(
-                    Settings.Theme.System to "Like my phone",
+                    Settings.Theme.System to "System",
                     Settings.Theme.Light to "Light",
                     Settings.Theme.Dark to "Dark",
                 ).forEach { (value, label) ->
@@ -86,7 +96,7 @@ fun SettingsScreen(onBack: () -> Unit, onShowWelcome: () -> Unit) {
                     value = speed,
                     onValueChange = { settings.setTrackpadSpeed(it) },
                     valueRange = 0.5f..3f,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Trackpad sensitivity" },
                 )
             }
             SwitchRow(
@@ -112,17 +122,25 @@ fun SettingsScreen(onBack: () -> Unit, onShowWelcome: () -> Unit) {
             )
         }
 
+        var backgroundHelp by rememberSaveable { mutableStateOf(false) }
+        LtToolRow(LtSymbol.Shield, "Background connection", "Keep your remote ready with the screen off.") { backgroundHelp = !backgroundHelp }
+        if (backgroundHelp) BackgroundHelpCard()
+
         SettingsCard("Help") {
             OutlinedButton(onClick = onShowWelcome, modifier = Modifier.fillMaxWidth()) { Text("Show the welcome tour again") }
-            OutlinedButton(onClick = { uriHandler.openUri(GITHUB_URL) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Get the PC app / report a problem")
+            OutlinedButton(onClick = { uriHandler.openUri(WEBSITE_URL) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Get the PC app")
+            }
+            OutlinedButton(onClick = { uriHandler.openUri(ISSUES_URL) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Report a problem / suggest an idea")
             }
         }
 
         SettingsCard("About") {
             Text("LazyTap $version", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             Text(
-                "Stay lazy. Tap it. No ads, no account, no cloud: your phone talks only to your own PC, encrypted.",
+                "Stay lazy. Tap it. Free, with no ads, no account and no cloud: your phone talks only to " +
+                    "your own PC, encrypted.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -133,27 +151,23 @@ fun SettingsScreen(onBack: () -> Unit, onShowWelcome: () -> Unit) {
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            content()
-        }
+    LtCard {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        content()
     }
 }
 
 @Composable
 private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+        .toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

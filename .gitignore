@@ -16,6 +16,7 @@ android/.kotlin/
 *.aab
 *.keystore
 *.jks
+android/keystore.properties
 .idea/
 *.iml
 
@@ -27,6 +28,7 @@ obj/
 .vs/
 *.rsuser
 publish/
+installer-output/
 
 # ---------- Editors ----------
 .vscode/

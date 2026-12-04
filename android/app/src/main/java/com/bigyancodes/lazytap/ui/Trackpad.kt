@@ -1,5 +1,20 @@
 package com.bigyancodes.lazytap.ui
 
+import androidx.compose.foundation.shape.CircleShape
+
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.*
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -43,15 +58,25 @@ fun Trackpad(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
+    var showHint by rememberSaveable { mutableStateOf(true) }
+    var touchPoint by remember { mutableStateOf<Offset?>(null) }
 
+    val padBase = MaterialTheme.colorScheme.surface
+    val padGlow = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+    val accent = MaterialTheme.colorScheme.primary
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clip(RoundedCornerShape(32.dp))
+            .background(Brush.radialGradient(listOf(padGlow, padBase), radius = 800f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(32.dp))
+            .semantics { contentDescription = "Trackpad. Move one finger to move the cursor. Use two fingers to scroll." }
             .pointerInput(sensitivity, invertScroll) {
+                try {
                 val touchSlop = viewConfiguration.touchSlop
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    touchPoint = down.position
+                    showHint = false
                     val startedAt = System.currentTimeMillis()
                     var maxFingers = 1
                     var travelled = 0f
@@ -59,7 +84,8 @@ fun Trackpad(
                     while (true) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.filter { it.pressed }
-                        if (pressed.isEmpty()) break
+                        if (pressed.isEmpty()) { touchPoint = null; break }
+                        touchPoint = pressed.first().position
                         maxFingers = maxOf(maxFingers, pressed.size)
 
                         if (pressed.size == 1) {
@@ -91,14 +117,29 @@ fun Trackpad(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                 }
+                } finally {
+                    touchPoint = null
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "Trackpad\n\nTap = click · Two-finger tap = right click\nTwo-finger drag = scroll",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            textAlign = TextAlign.Center,
-        )
+        Canvas(Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2, size.height / 2)
+            drawCircle(accent.copy(alpha = 0.045f), radius = minOf(size.width, size.height) * 0.34f, center = center, style = Stroke(1.dp.toPx()))
+            touchPoint?.let { point ->
+                drawCircle(accent.copy(alpha = 0.1f), radius = 28.dp.toPx(), center = point)
+                drawCircle(accent.copy(alpha = 0.35f), radius = 7.dp.toPx(), center = point)
+            }
+        }
+        AnimatedVisibility(visible = showHint, exit = fadeOut()) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(24.dp)) {
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
+                    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) { LtIcon(LtSymbol.Pointer, size = 30.dp) }
+                }
+                Text("Where would you like to go?", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                Text("Move one finger · Scroll with two", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+        }
     }
 }
