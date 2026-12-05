@@ -32,3 +32,6 @@ installer-output/
 
 # ---------- Editors ----------
 .vscode/
+
+# ---------- Release output (build-release.bat) ----------
+release/

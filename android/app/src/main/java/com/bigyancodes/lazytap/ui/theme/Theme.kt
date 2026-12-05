@@ -21,7 +21,9 @@ private val DarkColors = darkColorScheme(
     primary = Color(0xFFCAA7F2), onPrimary = Color(0xFF3D1B58),
     primaryContainer = Color(0xFF45304F), onPrimaryContainer = Color(0xFFF5E5FB),
     secondary = Color(0xFF8FD8BD), onSecondary = Color(0xFF06392A),
-    secondaryContainer = Color(0xFF1A3C32), onSecondaryContainer = Color(0xFFBAF2D9),
+    // Tonal buttons, selected chips and slider tracks use these: soft purple to match the brand.
+    // Green (secondary) stays only for "connected" status.
+    secondaryContainer = Color(0xFF3B2D49), onSecondaryContainer = Color(0xFFEBDDF7),
     background = Color(0xFF19141F), onBackground = Color(0xFFF8EFFA),
     surface = Color(0xFF241D2C), onSurface = Color(0xFFF8EFFA),
     surfaceVariant = Color(0xFF302638), onSurfaceVariant = Color(0xFFBEADC8),
@@ -34,7 +36,7 @@ private val LightColors = lightColorScheme(
     primary = LazyPurple, onPrimary = Color.White,
     primaryContainer = Color(0xFFEEDDFA), onPrimaryContainer = Color(0xFF47255D),
     secondary = Color(0xFF326F5A), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD9F4E8), onSecondaryContainer = Color(0xFF154937),
+    secondaryContainer = Color(0xFFEFE3F8), onSecondaryContainer = Color(0xFF47255D),
     background = Color(0xFFFBF8FC), onBackground = LazyInk,
     surface = Color.White, onSurface = LazyInk,
     surfaceVariant = LazyLavender, onSurfaceVariant = Color(0xFF7C6B86),

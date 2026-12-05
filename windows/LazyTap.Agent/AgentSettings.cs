@@ -14,6 +14,22 @@ internal static class AgentSettings
         set => WriteInt("AllowScreenView", value ? 1 : 0);
     }
 
+    private static bool? _hdCovers;
+
+    /// <summary>
+    /// Sharper album covers: when a song changes, look up a 600 px cover online (Apple's iTunes
+    /// Search, sends the song's title and artist). On by default; can be switched off in the tray menu.
+    /// </summary>
+    public static bool HdCovers
+    {
+        get => _hdCovers ??= ReadInt("HdCovers", 1) != 0;
+        set
+        {
+            _hdCovers = value;
+            WriteInt("HdCovers", value ? 1 : 0);
+        }
+    }
+
     private static int ReadInt(string name, int fallback)
     {
         try

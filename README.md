@@ -1,16 +1,50 @@
 <p align="center"><img src="docs/brand/lazytap-wordmark.png" alt="LazyTap" width="420"></p>
 
+<p align="center">
+  <a href="https://github.com/bigyancodes/lazytap/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/bigyancodes/lazytap?color=8A16F0&label=download"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/bigyancodes/lazytap?color=8A16F0"></a>
+  <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&logoColor=white">
+  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
+  <a href="https://github.com/bigyancodes/lazytap/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/bigyancodes/lazytap?style=flat&color=8A16F0"></a>
+</p>
+
 # LazyTap 🛋️👆
 
-**Stay lazy. Tap it.** Control your Windows PC from your Android phone: trackpad, keyboard, media, volume and power. Fast, private, no ads, no account, no cloud.
+**Stay lazy. Tap it.** Turn your Android phone into a remote for your Windows PC: trackpad, keyboard, media, volume, power, and **live screen view**. Fast, private, free and open source. No ads, no account, no cloud.
 
-> **Status: v1.1, free for everyone.** New: live screen view with tap-to-click. Windows installer, Android release build, website and privacy policy are ready; see [docs/RELEASE.md](docs/RELEASE.md) for publishing. Everything is free: no ads, no account, no in-app purchases.
+<p align="center">
+  <img src="docs/screenshots/home.jpg" alt="Home screen" width="180">
+  <img src="docs/screenshots/trackpad.jpg" alt="Trackpad" width="180">
+  <img src="docs/screenshots/media.jpg" alt="Now Playing with album art" width="180">
+  <img src="docs/screenshots/screen.jpg" alt="Live screen view" width="180">
+</p>
+<p align="center">
+  <img src="docs/screenshots/keys.jpg" alt="Keyboard and shortcuts" width="180">
+  <img src="docs/screenshots/slides.jpg" alt="Presentation remote" width="180">
+  <img src="docs/screenshots/power.jpg" alt="Power and sleep timer" width="180">
+</p>
+
+> **v1.2 is out:** swipe between sections, a sharper screen view and a new Media screen. Everything is free: no ads, no account, no in-app purchases.
+>
+> ⭐ **Like LazyTap? Give it a star.** It helps other people find it.
 
 ## Download
 
-- **Website:** https://bigyancodes.github.io/lazytap/
-- **Windows 10/11:** `LazyTap-Setup-x.y.z.exe` from [Releases](https://github.com/bigyancodes/lazytap/releases/latest) (no .NET needed)
-- **Android 9+:** `LazyTap-x.y.z.apk` from [Releases](https://github.com/bigyancodes/lazytap/releases/latest) (Google Play coming soon)
+| | |
+| --- | --- |
+| 🖥️ **Windows 10/11** | `LazyTap-Setup-x.y.z.exe` from [Releases](https://github.com/bigyancodes/lazytap/releases/latest). No .NET needed. |
+| 📱 **Android 9+** | `LazyTap-x.y.z.apk` from [Releases](https://github.com/bigyancodes/lazytap/releases/latest). Not on Google Play yet. |
+| 🌐 **Website** | https://bigyancodes.github.io/lazytap/ |
+
+### Install in 2 minutes
+
+1. **On the PC:** run `LazyTap-Setup-x.y.z.exe`. A purple LazyTap icon appears near the clock, plus a QR code window. If Windows asks about the firewall, allow it, and make sure your Wi-Fi is set to **Private** in Windows settings.
+2. **On the phone:** download the APK and open it. Android asks for permission to *install unknown apps*; allow it for your browser or file manager. This is normal for apps from outside Google Play.
+3. Open LazyTap on the phone, tap **Scan QR code**, and point it at the PC. Done. Next time it connects by itself.
+
+**Tip:** to get updates automatically, add `https://github.com/bigyancodes/lazytap` to [Obtainium](https://github.com/ImranR98/Obtainium).
+
+**Use it away from home:** install [Tailscale](https://tailscale.com) (free) on the PC and the phone with the same account and pair once. LazyTap then connects from any Wi-Fi or mobile data.
 
 ## Features
 
@@ -31,16 +65,20 @@
 | Quick Settings tile (v0.5) | Tap to connect to your PC (opens LazyTap), tap again to disconnect |
 | Widget (v0.5) | Home-screen widget: now playing, play/pause, next/previous, volume, mute, lock |
 | Slides (v0.5) | Presentation mode: huge Next/Back buttons, start show (F5) / from current slide, black/white screen, timer; volume buttons flip slides |
-| Screen (v1.1) | See your PC's screen live on the phone. Tap to click there, hold to right-click, pinch to zoom, full-screen landscape view, multi-monitor, typing bar. Light on CPU and data: only changed frames are sent and they adapt to your connection. The PC shows a notice when it's being viewed and can turn this off |
+| Screen (v1.1) | See your PC's screen live on the phone. Tap to click there, hold to right-click, pinch to zoom, full-screen landscape view, multi-monitor, typing bar. Quality from Saver to HD and Ultra, and the picture turns extra sharp whenever the screen is still (v1.2). Light on CPU and data: only changed frames are sent and they adapt to your connection. The PC shows a notice when it's being viewed and can turn this off |
 | App volumes (v0.6) | Volume mixer: a slider and mute button for each app (Spotify, Chrome, games…) |
 | My buttons (v0.6) | Make your own buttons: a shortcut (Ctrl+Shift+T), text you type often, or a website to open |
 | Send to PC (v0.6) | Share a link from any app → **Send to PC** opens it on the PC; shared text goes to the PC's clipboard |
 | Clipboard (v0.6) | Phone → PC and PC → phone with one tap |
 | Monitor brightness (v0.6) | Desktop monitors too, over DDC/CI (if the monitor has DDC/CI switched on in its menu) |
+| Sharper covers (v1.2) | Sharp 600 px album covers, found automatically by song title and artist (can be switched off in the PC tray menu) |
+| Swipe (v1.2) | Swipe left/right between sections, or along the bottom tab bar on Trackpad and Screen |
 | Settings (v0.6) | Theme (system/light/dark), trackpad speed, natural scrolling, vibration, keep screen on; welcome tour on first launch |
 | Timer (v0.5) | Sleep or shut down the PC in 15 min – 2 h (great for falling asleep to a film); shown and cancellable on every phone |
 
-## Quick start
+## Build from source
+
+Want to build it yourself or help out? See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide.
 
 ### 1. Windows agent
 
@@ -150,4 +188,16 @@ The agent's files live in `%LOCALAPPDATA%\LazyTap\`: `identity.bin`, `devices.js
 - [x] v0.5: Logo, background connection with notification/lock-screen media controls, auto-reconnect, Quick Settings tile, widget, Slides mode, sleep/shutdown timer
 - [x] v0.6: Welcome tour, settings, per-app volume mixer, custom buttons, Send to PC, clipboard, external monitor brightness
 - [x] v1.0: Windows installer, Android 16 + release build, background-use helper for Xiaomi/Samsung/etc., website, privacy policy, Play Store listing
+- [x] v1.1: Live screen view with tap-to-click
+- [x] v1.2: Swipe between sections, bottom tab bar, sharper screen view (HD, Ultra, sharp when still), new Media screen
 - [ ] Next: publish on Google Play, code-signed installer, winget
+- [ ] **Help wanted:** a PC agent for Linux and macOS ([protocol](docs/protocol-v2.md))
+- [ ] **Help wanted:** translations of the Android app
+
+## Contributing
+
+Bug reports, ideas, translations and code are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), browse [good first issues](https://github.com/bigyancodes/lazytap/labels/good%20first%20issue), or say hi in [Discussions](https://github.com/bigyancodes/lazytap/discussions). Found a security problem? See [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Bigyan Parajuli. Free to use, change and share.

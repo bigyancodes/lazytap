@@ -1,0 +1,60 @@
+name: Bug report
+description: Something isn't working as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Security problems? Please use the [Security tab](https://github.com/bigyancodes/lazytap/security) instead of a public issue.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: "I opened the Screen tab and the app disconnected after 2 seconds…"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Connect over Wi-Fi
+        2. Open the Screen tab
+        3. …
+  - type: input
+    id: lazytap-version
+    attributes:
+      label: LazyTap version
+      description: The phone app shows it at the bottom of ⚙ Settings; on the PC, tray icon → Open log ("LazyTap Agent v… starting").
+      placeholder: "Phone 1.1.0, PC 1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model and Android version
+      placeholder: "Redmi Note 13, Android 15 (HyperOS)"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2"
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options:
+        - Wi-Fi
+        - Bluetooth (full app)
+        - Bluetooth mode (no PC app)
+        - Tailscale / remote
+        - Not sure
+  - type: textarea
+    id: log
+    attributes:
+      label: PC log (optional)
+      description: Tray icon → Open log. Paste the last lines around the problem.
+      render: text

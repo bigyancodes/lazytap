@@ -24,7 +24,15 @@ internal sealed record MediaSnapshot(
 /// </summary>
 internal sealed class MediaService
 {
-    private const int ArtworkMaxSize = 320;
+    /// <summary>
+    /// Biggest artwork side sent to the phone. The phone shows it large (Media card), so keep it sharp,
+    /// but small enough to send quickly even over Bluetooth.
+    /// </summary>
+    private const int ArtworkMaxSize = 640;
+    private const long ArtworkJpegQuality = 92;
+
+    private static readonly ImageCodecInfo JpegCodec =
+        ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
 
     private async Task<GlobalSystemMediaTransportControlsSession?> SessionAsync()
@@ -80,7 +88,7 @@ internal sealed class MediaService
             ArtKey: $"{session.SourceAppUserModelId}|{title}|{artist}|{album}");
     }
 
-    /// <summary>Album art / video thumbnail as a small JPEG, or null if the app doesn't provide one.</summary>
+    /// <summary>Album art / video thumbnail as a sharp JPEG, or null if the app doesn't provide one.</summary>
     public async Task<byte[]?> GetArtworkJpegAsync()
     {
         var session = await SessionAsync();
@@ -96,11 +104,36 @@ internal sealed class MediaService
         buffer.Position = 0;
 
         using var image = Image.FromStream(buffer);
+        Log.Info($"Artwork from {FriendlyAppName(session.SourceAppUserModelId ?? "")}: " +
+                 $"{image.Width}×{image.Height} px ({buffer.Length / 1024} KB).");
+
+        // Already a small JPEG: send it untouched (re-saving would only lose quality).
+        if (image.RawFormat.Equals(ImageFormat.Jpeg) && Math.Max(image.Width, image.Height) <= ArtworkMaxSize)
+        {
+            return buffer.ToArray();
+        }
+
+        // Otherwise scale down with high-quality filtering and save as a high-quality JPEG.
         var scale = Math.Min(1.0, (double)ArtworkMaxSize / Math.Max(image.Width, image.Height));
-        var size = new Size(Math.Max(1, (int)(image.Width * scale)), Math.Max(1, (int)(image.Height * scale)));
-        using var resized = new Bitmap(image, size);
+        var width = Math.Max(1, (int)Math.Round(image.Width * scale));
+        var height = Math.Max(1, (int)Math.Round(image.Height * scale));
+        using var resized = new Bitmap(width, height, PixelFormat.Format24bppRgb);
+        using (var graphics = Graphics.FromImage(resized))
+        {
+            graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+            graphics.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;
+            graphics.Clear(Color.Black); // transparent PNG artwork gets a dark background, not grey
+            using var attributes = new ImageAttributes();
+            attributes.SetWrapMode(System.Drawing.Drawing2D.WrapMode.TileFlipXY); // no light edge lines
+            graphics.DrawImage(image, new Rectangle(0, 0, width, height), 0, 0, image.Width, image.Height,
+                GraphicsUnit.Pixel, attributes);
+        }
         using var output = new MemoryStream();
-        resized.Save(output, ImageFormat.Jpeg);
+        using var parameters = new EncoderParameters(1);
+        parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, ArtworkJpegQuality);
+        resized.Save(output, JpegCodec, parameters);
         return output.ToArray();
     }
 

@@ -36,6 +36,17 @@ internal sealed class TrayApp : ApplicationContext
             CheckOnClick = true,
             Checked = AgentSettings.AllowScreenView,
         };
+        var hdCovers = new ToolStripMenuItem("Sharper album covers")
+        {
+            CheckOnClick = true,
+            Checked = AgentSettings.HdCovers,
+            ToolTipText = "Finds a sharper cover for the song that's playing (looks up its title and artist on Apple's music search).",
+        };
+        hdCovers.CheckedChanged += (_, _) =>
+        {
+            AgentSettings.HdCovers = hdCovers.Checked;
+            Log.Info($"Sharper album covers {(hdCovers.Checked ? "on" : "off")}");
+        };
         allowScreen.CheckedChanged += (_, _) =>
         {
             AgentSettings.AllowScreenView = allowScreen.Checked;
@@ -50,6 +61,7 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(autostart);
         menu.Items.Add(allowScreen);
+        menu.Items.Add(hdCovers);
         menu.Items.Add("Get the phone app…", null, (_, _) => Links.Open(Links.Website));
         menu.Items.Add("Open log", null, (_, _) => OpenLog());
         menu.Items.Add(new ToolStripSeparator());

@@ -1,5 +1,18 @@
 # LazyTap version history
 
+## v1.2.0 — Swipe, sharper screen, new Media
+
+- **Swipe between sections:** swipe left or right to move between Trackpad, Screen, Media, Keys, Slides and Power. On Trackpad and Screen (where your finger controls the PC), swipe along the new tab bar at the bottom instead.
+- **New tab bar** at the bottom, closer to your thumb, and a cleaner connection header.
+- **Sharper screen view:**
+  - New quality options: Saver, Smooth, **HD** and **Ultra** (full resolution).
+  - "Sharp when still": when the PC's screen stops changing, it sends one extra crisp, full-size picture, so small text is easy to read, while moving things stay fast. Off on Saver and Bluetooth.
+  - Smoother scaling on the phone, and a compact toolbar so the picture gets more room.
+- **New Media screen:** big album artwork, a card tinted with the artwork's colours, larger play controls, and Fullscreen/Esc buttons below the volume.
+- Trackpad: the pad gets more space; the speed slider and help moved out of the way.
+- **Sharper album art:** the PC sends covers up to 640 px with high-quality scaling, the phone never blows a small cover up until it's blurry, and wide video thumbnails keep their shape.
+- **Sharper album covers, automatically:** the PC finds a 600 px cover for the song that's playing (by title and artist, via Apple's iTunes Search) and uses it when it matches. Kept in memory only. Can be switched off in the tray menu ("Sharper album covers"); see the privacy policy.
+
 ## v1.1.0 — Live screen view
 
 - New **Screen** tab: see the PC's screen live on your phone.

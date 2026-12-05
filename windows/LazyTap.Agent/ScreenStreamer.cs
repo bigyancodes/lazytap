@@ -15,7 +15,9 @@ namespace LazyTap.Agent;
 ///   slow Wi-Fi or Bluetooth link lowers the frame rate instead of building up delay;
 /// - the mouse pointer is sent separately (~30 times a second, a few bytes) so it feels instant
 ///   even when frames are slower;
-/// - runs only while the phone has the Screen tab open.
+/// - runs only while the phone has the Screen tab open;
+/// - "sharpen when still": once the screen stops changing, one extra high-quality, full-size picture
+///   is sent, so text becomes crisp to read while moving things stay fast.
 /// </summary>
 internal sealed class ScreenStreamer : IDisposable
 {
@@ -23,21 +25,31 @@ internal sealed class ScreenStreamer : IDisposable
     /// <param name="MaxWidth">Frames are scaled down to at most this many pixels wide.</param>
     /// <param name="Quality">JPEG quality 20–90.</param>
     /// <param name="Fps">Most frames per second (1–30).</param>
-    public sealed record Options(int Monitor, int MaxWidth, int Quality, int Fps)
+    /// <param name="Sharpen">Send one crisp picture when the screen stops changing.</param>
+    public sealed record Options(int Monitor, int MaxWidth, int Quality, int Fps, bool Sharpen)
     {
-        public static readonly Options Default = new(0, 1280, 60, 15);
+        public static readonly Options Default = new(0, 1280, 60, 15, true);
 
-        /// <summary>"START &lt;monitor&gt; &lt;maxWidth&gt; &lt;quality&gt; &lt;fps&gt;" (missing values use the defaults).</summary>
+        /// <summary>
+        /// "START &lt;monitor&gt; &lt;maxWidth&gt; &lt;quality&gt; &lt;fps&gt; [sharpen 0/1]" (missing values use the defaults).
+        /// </summary>
         public static Options Parse(string[] parts)
         {
             int Get(int i, int fallback) => parts.Length > i && int.TryParse(parts[i], out var v) ? v : fallback;
             return new Options(
                 Monitor: Math.Max(0, Get(1, Default.Monitor)),
-                MaxWidth: Math.Clamp(Get(2, Default.MaxWidth), 320, 2560),
-                Quality: Math.Clamp(Get(3, Default.Quality), 20, 90),
-                Fps: Math.Clamp(Get(4, Default.Fps), 1, 30));
+                MaxWidth: Math.Clamp(Get(2, Default.MaxWidth), 320, MaxCaptureWidth),
+                Quality: Math.Clamp(Get(3, Default.Quality), 20, 95),
+                Fps: Math.Clamp(Get(4, Default.Fps), 1, 30),
+                Sharpen: Get(5, 1) != 0);
         }
     }
+
+    /// <summary>Largest picture ever sent (wider monitors are scaled down to this).</summary>
+    private const int MaxCaptureWidth = 2560;
+    /// <summary>The screen must be still this long before the crisp picture is sent.</summary>
+    private const long SharpenAfterMs = 350;
+    private const int SharpenQuality = 92;
 
     private const int MaxInFlightFast = 2;
     private const int MaxInFlightSlow = 1;       // Bluetooth: one picture at a time
@@ -85,6 +97,7 @@ internal sealed class ScreenStreamer : IDisposable
                 MaxWidth = Math.Min(options.MaxWidth, 640),
                 Quality = Math.Min(options.Quality, 45),
                 Fps = Math.Min(options.Fps, 5),
+                Sharpen = false,
             };
         }
         lock (_gate)
@@ -132,6 +145,8 @@ internal sealed class ScreenStreamer : IDisposable
         long nextFrameAt = 0;
         string lastCursor = "";
         byte[] hashBuffer = [];
+        long lastChangeAt = 0;   // when the screen last changed (0 = nothing sent yet)
+        bool sharpSent = false;  // the crisp picture for the current still screen has gone
         using var jpeg = new MemoryStream();
 
         try
@@ -159,19 +174,26 @@ internal sealed class ScreenStreamer : IDisposable
                     {
                         _forceFrame = false;
                         lastHash = hash;
-                        jpeg.SetLength(0);
-                        Encode(frame, jpeg, options.Quality);
+                        lastChangeAt = now;
+                        sharpSent = false;
                         frameId++;
-                        Interlocked.Increment(ref _inFlight);
-                        if (Volatile.Read(ref _inFlight) == 1) Interlocked.Exchange(ref _lastAckAt, now);
-                        var data = Convert.ToBase64String(jpeg.GetBuffer(), 0, (int)jpeg.Length);
                         var sendStarted = Environment.TickCount64;
-                        Send($"FRAME {frameId} {index} {monitors.Count} {frame.Width} {frame.Height} {data}");
+                        SendFrame(frame, jpeg, options.Quality, frameId, index, monitors.Count, now);
                         if (frameId == 1)
                         {
                             Log.Info($"Screen: first picture sent ({frame.Width}×{frame.Height}, {jpeg.Length / 1024} KB, " +
                                      $"{Environment.TickCount64 - sendStarted} ms to send)");
                         }
+                    }
+                    else if (!sharpSent && lastChangeAt > 0 && options.Sharpen && NeedsSharpening(options, monitor) &&
+                             now - lastChangeAt >= SharpenAfterMs && Volatile.Read(ref _inFlight) == 0)
+                    {
+                        // The screen is still and the link is idle: send one crisp, full-size picture so
+                        // small text is easy to read. The next change goes back to fast pictures.
+                        sharpSent = true;
+                        using var sharp = Capture(monitor, MaxCaptureWidth);
+                        frameId++;
+                        SendFrame(sharp, jpeg, SharpenQuality, frameId, index, monitors.Count, now);
                     }
                 }
 
@@ -199,6 +221,23 @@ internal sealed class ScreenStreamer : IDisposable
             _running = false;
             Log.Info($"Screen: stopped after {frameId} picture(s).");
         }
+    }
+
+    /// <summary>
+    /// True when a crisp picture would look better than the normal ones (not already full size
+    /// and near-top quality).
+    /// </summary>
+    private static bool NeedsSharpening(Options options, MonitorRect monitor) =>
+        options.MaxWidth < Math.Min(monitor.Width, MaxCaptureWidth) || options.Quality < SharpenQuality - 4;
+
+    private void SendFrame(Bitmap frame, MemoryStream jpeg, int quality, uint frameId, int monitorIndex, int monitorCount, long now)
+    {
+        jpeg.SetLength(0);
+        Encode(frame, jpeg, quality);
+        Interlocked.Increment(ref _inFlight);
+        if (Volatile.Read(ref _inFlight) == 1) Interlocked.Exchange(ref _lastAckAt, now);
+        var data = Convert.ToBase64String(jpeg.GetBuffer(), 0, (int)jpeg.Length);
+        Send($"FRAME {frameId} {monitorIndex} {monitorCount} {frame.Width} {frame.Height} {data}");
     }
 
     private void Send(string line)

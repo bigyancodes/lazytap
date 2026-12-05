@@ -1,0 +1,32 @@
+name: Feature idea
+description: Suggest something new for LazyTap
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Tell us what you're trying to do and why it's hard today.
+      placeholder: "I'd like to control my PC's music from my smartwatch…"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How could LazyTap help? Sketches and screenshots welcome.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - Android app
+        - Windows app
+        - Both
+        - Website / docs
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Want to help build it?
+      options:
+        - label: I'd like to work on this myself

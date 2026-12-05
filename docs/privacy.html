@@ -19,9 +19,9 @@
 <main>
   <p><a href="./">← LazyTap</a></p>
   <h1>Privacy policy</h1>
-  <p class="muted">LazyTap for Android and LazyTap for Windows · Effective 2 December 2026</p>
+  <p class="muted">LazyTap for Android and LazyTap for Windows · Effective 5 December 2026</p>
 
-  <p>LazyTap lets your Android phone control your own Windows PC. In short: <b>LazyTap does not collect, sell or share any of your data.</b> There are no accounts, no ads, no analytics and no LazyTap servers. Your phone talks only to the PC you pair it with.</p>
+  <p>LazyTap lets your Android phone control your own Windows PC. In short: <b>LazyTap does not collect, sell or share any of your data.</b> There are no accounts, no ads, no analytics and no LazyTap servers. Your phone talks only to the PC you pair it with. The only online request LazyTap makes is the album cover lookup described under <a href="#third-parties">Third parties</a>, which you can switch off.</p>
 
   <h2>What stays on your phone</h2>
   <ul>
@@ -36,7 +36,7 @@
   </ul>
 
   <h2>What travels between your phone and your PC</h2>
-  <p>Only what you do in the app: mouse movement, key presses and text you type, media and volume commands, links and clipboard text you choose to send, and the PC's "now playing" information, volume and brightness. This goes directly between your two devices over your own Wi-Fi network (encrypted with TLS and locked to your PC's certificate) or over Bluetooth (encrypted by Bluetooth pairing). It never passes through any LazyTap server.</p>
+  <p>Only what you do in the app: mouse movement, key presses and text you type, media and volume commands, links and clipboard text you choose to send, the PC's "now playing" information, volume and brightness, and pictures of the PC's screen while you have the Screen tab open. This goes directly between your two devices over your own Wi-Fi network (encrypted with TLS and locked to your PC's certificate) or over Bluetooth (encrypted by Bluetooth pairing). It never passes through any LazyTap server.</p>
 
   <h2>Permissions the Android app uses</h2>
   <ul>
@@ -46,8 +46,9 @@
     <li><b>Network</b>: to find and connect to your PC on your local network.</li>
   </ul>
 
-  <h2>Third parties</h2>
+  <h2 id="third-parties">Third parties</h2>
   <p>QR scanning uses Google Play services' code scanner, which runs on your device. If you download LazyTap from Google Play or GitHub, their own privacy policies apply to the download. LazyTap includes no other third-party services.</p>
+  <p><b>Sharper album covers (on by default, can be switched off).</b> To show a sharp cover on your phone, the PC app sends the title and artist of the song that's playing to Apple's iTunes Search service when the song changes, and fetches a larger cover picture from Apple. Nothing else is sent: no account, no device ID, nothing about you. Covers are kept in memory only. Apple's privacy policy applies to these requests. To turn this off, right-click the LazyTap icon on your PC and untick "Sharper album covers"; then nothing is looked up online.</p>
 
   <h2>Children</h2>
   <p>LazyTap doesn't collect personal information from anyone, including children.</p>

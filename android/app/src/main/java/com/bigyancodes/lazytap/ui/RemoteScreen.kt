@@ -1,6 +1,14 @@
 package com.bigyancodes.lazytap.ui
 
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -92,8 +100,20 @@ import kotlinx.coroutines.delay
 
 private val RemoteSections = listOf(
     "Trackpad" to LtSymbol.Pointer, "Screen" to LtSymbol.Screen, "Media" to LtSymbol.Media,
-    "Keyboard" to LtSymbol.Keyboard, "Slides" to LtSymbol.Slides, "Power" to LtSymbol.Power,
+    "Keys" to LtSymbol.Keyboard, "Slides" to LtSymbol.Slides, "Power" to LtSymbol.Power,
 )
+
+private const val TRACKPAD = 0
+private const val SCREEN = 1
+private const val MEDIA = 2
+private const val SLIDES = 4
+private const val POWER = 5
+
+/**
+ * On these pages your finger controls the PC, so swiping the page itself is off there:
+ * swipe on the tab bar instead.
+ */
+private val FingerControlledSections = setOf(TRACKPAD, SCREEN)
 
 /** Commands remain blocked while the connection is recovering. */
 private class AvailableRemote(private val delegate: Remote, private val recovering: Boolean) : Remote by delegate {
@@ -105,19 +125,24 @@ private class AvailableRemote(private val delegate: Remote, private val recoveri
 
 @Composable
 fun RemoteScreen(client: Remote, title: String, via: String, reconnectAttempt: Int? = null, onOpenSettings: () -> Unit = {}) {
-    var section by rememberSaveable { mutableIntStateOf(0) }
+    val pager = rememberPagerState(initialPage = TRACKPAD) { RemoteSections.size }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val settings = remember { LazyTap.settings(context) }
     val keepScreenOn by settings.keepScreenOn.collectAsStateWithLifecycle()
     val view = LocalView.current
-    val screenState = rememberSaveableStateHolder()
     val recovering = reconnectAttempt != null
     val controls = remember(client, recovering) { AvailableRemote(client, recovering) }
     DisposableEffect(view, keepScreenOn) {
         view.keepScreenOn = keepScreenOn
         onDispose { view.keepScreenOn = false }
     }
-    BackHandler(enabled = section != 0) { section = 0 }
+
+    fun goTo(page: Int) {
+        val target = page.coerceIn(0, RemoteSections.lastIndex)
+        scope.launch { pager.animateScrollToPage(target) }
+    }
+    BackHandler(enabled = pager.settledPage != TRACKPAD) { goTo(TRACKPAD) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize().imePadding(),
@@ -125,7 +150,6 @@ fun RemoteScreen(client: Remote, title: String, via: String, reconnectAttempt: I
         topBar = {
             Column(Modifier.statusBarsPadding()) {
                 ConnectionHeader(client, title, via, recovering, onOpenSettings)
-                SectionNavigation(section) { section = it }
                 if (recovering) {
                     Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(18.dp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                         Row(Modifier.padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -140,18 +164,31 @@ fun RemoteScreen(client: Remote, title: String, via: String, reconnectAttempt: I
                 }
             }
         },
+        bottomBar = {
+            SectionBar(
+                selected = pager.targetPage,
+                onSelect = { goTo(it) },
+                onSwipe = { step -> goTo(pager.settledPage + step) },
+            )
+        },
     ) { insets ->
-        Box(Modifier.padding(insets).consumeWindowInsets(insets).navigationBarsPadding()
-            .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 8.dp)) {
-            Box(Modifier.fillMaxSize().alpha(if (recovering) 0.4f else 1f)
-                .then(if (recovering) Modifier.clearAndSetSemantics {} else Modifier)) {
-                screenState.SaveableStateProvider("visible-controls/$section") {
-                    when (section) {
-                        0 -> TrackpadTab(controls)
-                        1 -> ScreenTab(controls, via, live = !recovering)
-                        2 -> MediaTab(controls, onOpenScreen = { section = 1 }, onOpenTimer = { section = 5 })
+        Box(Modifier.padding(insets).consumeWindowInsets(insets)) {
+            HorizontalPager(
+                state = pager,
+                // Swipe left/right between sections, except where a finger drives the PC.
+                userScrollEnabled = !recovering && pager.settledPage !in FingerControlledSections,
+                key = { it },
+                modifier = Modifier.fillMaxSize().alpha(if (recovering) 0.4f else 1f)
+                    .then(if (recovering) Modifier.clearAndSetSemantics {} else Modifier),
+            ) { page ->
+                val active = !recovering && pager.settledPage == page
+                Box(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 8.dp)) {
+                    when (page) {
+                        TRACKPAD -> TrackpadTab(controls)
+                        SCREEN -> ScreenTab(controls, via, live = active)
+                        MEDIA -> MediaTab(controls, onOpenScreen = { goTo(SCREEN) }, onOpenTimer = { goTo(POWER) })
                         3 -> KeysTab(controls)
-                        4 -> SlidesTab(controls)
+                        SLIDES -> SlidesTab(controls, active = active)
                         else -> PowerTab(controls)
                     }
                 }
@@ -164,26 +201,66 @@ fun RemoteScreen(client: Remote, title: String, via: String, reconnectAttempt: I
     }
 }
 
-/** All six sections are visible together, including on narrow phones. */
+/**
+ * Bottom tab bar with all six sections. Tap a tab, or swipe left/right along the bar to move
+ * to the next or previous section (works on every page, including Trackpad and Screen).
+ */
 @Composable
-private fun SectionNavigation(selected: Int, onSelect: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RemoteSections.chunked(3).forEachIndexed { rowIndex, entries ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                entries.forEachIndexed { columnIndex, (label, symbol) ->
-                    val index = rowIndex * 3 + columnIndex
-                    val active = selected == index
-                    Surface(shape = RoundedCornerShape(14.dp),
-                        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                        contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
-                            .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) })) {
-                        Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                            LtIcon(symbol, size = 18.dp)
-                            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 2)
-                        }
+private fun SectionBar(selected: Int, onSelect: (Int) -> Unit, onSwipe: (Int) -> Unit) {
+    val density = LocalDensity.current
+    val swipeDistance = with(density) { 40.dp.toPx() }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp, shadowElevation = 8.dp) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .pointerInput(Unit) {
+                    var travelled = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { travelled = 0f },
+                        onDragEnd = {
+                            if (abs(travelled) > swipeDistance) onSwipe(if (travelled < 0) 1 else -1)
+                        },
+                    ) { change, amount ->
+                        travelled += amount
+                        change.consume()
                     }
+                }
+                .selectableGroup(),
+        ) {
+            RemoteSections.forEachIndexed { index, (label, symbol) ->
+                val active = selected == index
+                val pill by animateColorAsState(
+                    if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, label = "tab $label",
+                )
+                val content by animateColorAsState(
+                    if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    label = "tab $label text",
+                )
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) })
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50)).background(pill).padding(horizontal = 14.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CompositionLocalProvider(LocalContentColor provides content) { LtIcon(symbol, size = 22.dp) }
+                    }
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        color = content,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             }
         }
@@ -193,16 +270,23 @@ private fun SectionNavigation(selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 private fun ConnectionHeader(client: Remote, title: String, via: String, recovering: Boolean, onOpenSettings: () -> Unit) {
     val ping by client.pingMs.collectAsStateWithLifecycle()
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.lt_logo_mark), null, Modifier.size(32.dp))
-        Spacer(Modifier.width(10.dp))
+    val status = when {
+        recovering -> "Reconnecting…"
+        client.isBasic -> "Bluetooth keyboard mode"
+        else -> "$via${ping?.let { " · $it ms" } ?: ""}"
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Image(painterResource(R.drawable.lt_logo_mark), null, Modifier.size(36.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (recovering) "Reconnecting…" else if (client.isBasic) "Bluetooth keyboard mode" else "$via · ${ping?.let { "$it ms" } ?: "Connected"}",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            LtStatus(status, active = !recovering)
         }
         LtIconButton(LtSymbol.Settings, "Settings", onOpenSettings)
-        TextButton(onClick = { client.disconnect() }) { Text("Disconnect", style = MaterialTheme.typography.labelMedium) }
+        FilledTonalButton(onClick = { client.disconnect() }, contentPadding = PaddingValues(horizontal = 14.dp),
+            modifier = Modifier.height(36.dp)) {
+            Text("Disconnect", style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 
@@ -216,25 +300,26 @@ private fun TrackpadTab(client: Remote) {
     val invertScroll by settings.invertScroll.collectAsStateWithLifecycle()
     var help by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Trackpad", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            LtIconButton(LtSymbol.Info, "Trackpad gestures", { help = true })
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Trackpad(client, sensitivity, invertScroll, Modifier.fillMaxSize())
+            LtIconButton(LtSymbol.Info, "Trackpad gestures", { help = true }, Modifier.align(Alignment.TopEnd).padding(4.dp))
         }
-        Trackpad(client, sensitivity, invertScroll, Modifier.weight(1f).fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MouseButton(client, "Left click", "L")
             MouseButton(client, "Right click", "R")
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Speed", style = MaterialTheme.typography.labelLarge)
-            Slider(value = sensitivity, onValueChange = { settings.setTrackpadSpeed(it) }, valueRange = 0.5f..3f,
-                modifier = Modifier.weight(1f).semantics { contentDescription = "Trackpad sensitivity" })
+        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Row(Modifier.padding(start = 14.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LtIcon(LtSymbol.Mouse, size = 18.dp)
+                Text("Speed", style = MaterialTheme.typography.labelLarge)
+                Slider(value = sensitivity, onValueChange = { settings.setTrackpadSpeed(it) }, valueRange = 0.5f..3f,
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Trackpad sensitivity" })
+            }
         }
-        Text("Hold a click button to drag. Use two fingers to scroll.", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (help) AlertDialog(onDismissRequest = { help = false }, title = { Text("Trackpad gestures") },
-        text = { Text("Move one finger to move the cursor.\n\nTap for a left click. Tap with two fingers for a right click.\n\nSlide two fingers to scroll. Hold Left click while moving your finger to drag.") },
+        text = { Text("Move one finger to move the cursor.\n\nTap for a left click. Tap with two fingers for a right click.\n\nSlide two fingers to scroll. Hold Left click while moving your finger to drag.\n\nSwipe along the tab bar at the bottom to switch sections.") },
         confirmButton = { TextButton(onClick = { help = false }) { Text("Got it") } })
 }
 
@@ -247,7 +332,7 @@ private fun RowScope.MouseButton(client: Remote, label: String, button: String) 
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .weight(1f)
-            .height(56.dp)
+            .height(60.dp)
             .semantics { role = Role.Button; onClick(label = label) { client.command("CLICK $button"); true } }
             .clip(RoundedCornerShape(20.dp))
             .background(
@@ -301,18 +386,27 @@ private fun KeysTab(client: Remote) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = { Text("Type here, then Send") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { send() }),
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = { send() }, enabled = text.isNotEmpty()) { Text("Send") }
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LtIcon(LtSymbol.Keyboard, size = 18.dp)
+                    Text("Type on your PC", style = MaterialTheme.typography.titleSmall)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        placeholder = { Text("Type here, then Send") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { send() }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Button(onClick = { send() }, enabled = text.isNotEmpty(), modifier = Modifier.height(56.dp)) { Text("Send") }
+                }
+            }
         }
 
         SectionTitle("Keys")
@@ -366,14 +460,14 @@ private fun KeysTab(client: Remote) {
 // ---------- Slides (presentation mode) ----------
 
 @Composable
-private fun SlidesTab(client: Remote) {
+private fun SlidesTab(client: Remote, active: Boolean) {
     val haptics = LocalHapticFeedback.current
     var startedAt by rememberSaveable { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
 
     // While this tab is open, the phone's volume buttons flip slides too.
-    DisposableEffect(Unit) {
-        LazyTap.slideMode = true
+    DisposableEffect(active) {
+        LazyTap.slideMode = active
         onDispose { LazyTap.slideMode = false }
     }
     LaunchedEffect(startedAt) {
@@ -605,8 +699,8 @@ private fun TimerCard(client: Remote) {
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = action == "SLEEP", onClick = { action = "SLEEP" }, label = { Text("Sleep") })
-                    FilterChip(selected = action == "SHUTDOWN", onClick = { action = "SHUTDOWN" }, label = { Text("Shut down") })
+                    TimerChoice("Sleep", LtSymbol.Moon, selected = action == "SLEEP") { action = "SLEEP" }
+                    TimerChoice("Shut down", LtSymbol.Power, selected = action == "SHUTDOWN") { action = "SHUTDOWN" }
                 }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -621,6 +715,24 @@ private fun TimerCard(client: Remote) {
             }
         }
     }
+}
+
+/** Sleep / Shut down choice: the selected one is clearly filled and ticked. */
+@Composable
+private fun TimerChoice(label: String, symbol: LtSymbol, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) },
+        leadingIcon = { LtIcon(if (selected) LtSymbol.Check else symbol, size = 18.dp) },
+        shape = RoundedCornerShape(14.dp),
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+        modifier = Modifier.heightIn(min = 44.dp),
+    )
 }
 
 // ---------- Shared bits ----------

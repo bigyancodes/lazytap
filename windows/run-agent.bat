@@ -10,7 +10,7 @@ timeout /t 1 >nul
 dotnet build -c Release --nologo -v q
 if errorlevel 1 (
   echo.
-  echo Build failed - copy the errors above and send them to Claude.
+  echo Build failed - see the errors above. Need help? https://github.com/bigyancodes/lazytap/issues
   pause
   exit /b 1
 )

@@ -11,7 +11,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LazyTap.Agent</RootNamespace>
     <AssemblyName>LazyTapAgent</AssemblyName>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>LazyTap Agent</Product>
     <!-- The LazyTap logo for LazyTapAgent.exe in Explorer and the taskbar. -->
     <ApplicationIcon>Assets\lazytap.ico</ApplicationIcon>

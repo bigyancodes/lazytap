@@ -2,7 +2,7 @@
 ; Don't run this by hand: double-click windows\build-installer.bat, which builds the app first.
 
 #define AppName "LazyTap"
-#define AppVersion "1.1.0"
+#define AppVersion "1.2.0"
 #define AppPublisher "bigyancodes"
 #define AppUrl "https://bigyancodes.github.io/lazytap/"
 #define AppExe "LazyTapAgent.exe"

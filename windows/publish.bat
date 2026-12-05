@@ -10,7 +10,7 @@ dotnet publish -c Release -r win-x64 --self-contained true ^
   -o "..\publish"
 if errorlevel 1 (
   echo.
-  echo Publish failed - copy the errors above and send them to Claude.
+  echo Publish failed - see the errors above. Need help? https://github.com/bigyancodes/lazytap/issues
   if /i not "%~1"=="nopause" pause
   exit /b 1
 )

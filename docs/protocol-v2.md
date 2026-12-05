@@ -207,7 +207,7 @@ Phone → PC:
 
 | Command | Meaning |
 | --- | --- |
-| `VIEW START <monitor> <maxWidth> <quality> <fps>` | Start streaming (or change settings). `monitor` 0 = main, then left to right; `maxWidth` 320–2560 px; JPEG `quality` 20–90; `fps` 1–30 |
+| `VIEW START <monitor> <maxWidth> <quality> <fps> [sharpen]` | Start streaming (or change settings). `monitor` 0 = main, then left to right; `maxWidth` 320–2560 px; JPEG `quality` 20–95; `fps` 1–30; `sharpen` 1 (default) = send one crisp full-size picture (quality 92, up to 2560 px) when the screen has been still for 350 ms, 0 = off. Always off over Bluetooth (v1.2) |
 | `VIEW STOP` | Stop streaming (sent when the Screen tab closes or the app goes to the background) |
 | `VIEWACK <frameId>` | The phone has decoded a frame |
 | `CLICKAT <monitor> <x> <y> [L\|R\|D]` | Move the pointer to x, y (0–1 on that monitor) and click: Left, Right or Double |
@@ -225,6 +225,7 @@ How it stays light and real-time:
 - **Capture + scale in one GDI call** (StretchBlt, halftone) at the phone's requested size, in physical pixels (the agent is per-monitor DPI aware).
 - **Unchanged frames are skipped** (pixel hash), so a still screen costs almost nothing.
 - **At most 2 frames in flight**: the PC waits for `VIEWACK` before sending more, so a slow link lowers the frame rate instead of adding delay. Missing acks are forgiven after 3 s.
+- **Sharp when still** (v1.2): moving content uses the chosen size and quality; once nothing has changed for 350 ms and every frame has been acknowledged, one extra high-quality, full-size `FRAME` is sent. The next change goes back to normal frames.
 - **The pointer is separate** from the pictures, so it moves smoothly even at low frame rates.
 - **Streams only while the Screen tab is visible**; the PC shows a notification when viewing starts and can turn it off ("Allow phones to view the screen", saved in `HKCU\Software\LazyTap`).
 

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/bigyancodes/lazytap/discussions
+    about: Ask a question, share how you use LazyTap, or chat about ideas.
+  - name: Report a security problem
+    url: https://github.com/bigyancodes/lazytap/security/advisories/new
+    about: Please report security problems privately, not as a public issue.

@@ -55,6 +55,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -80,11 +86,15 @@ import com.bigyancodes.lazytap.net.ScreenFrame
 import java.util.Locale
 import kotlin.math.abs
 
-/** Picture size and frame rate presets. Bluetooth starts on Data saver. */
-private enum class ScreenQuality(val label: String, val maxWidth: Int, val jpegQuality: Int, val fps: Int) {
-    Saver("Data saver", 800, 45, 8),
-    Smooth("Smooth", 1280, 55, 20),
-    Sharp("Sharp", 1920, 75, 10),
+/**
+ * Picture size and frame rate presets. Bluetooth starts on Data saver.
+ * [sharpen]: once the PC's screen stops changing, it sends one extra crisp, full-size picture.
+ */
+private enum class ScreenQuality(val label: String, val maxWidth: Int, val jpegQuality: Int, val fps: Int, val sharpen: Boolean) {
+    Saver("Saver", 800, 45, 8, false),
+    Smooth("Smooth", 1280, 60, 20, true),
+    HD("HD", 1920, 80, 15, true),
+    Ultra("Ultra", 2560, 90, 10, true),
 }
 
 private const val MAX_ZOOM = 5f
@@ -130,7 +140,8 @@ private fun FullScreenTab(client: Remote, via: String, live: Boolean) {
             val width = if (bluetooth) minOf(quality.maxWidth, 560) else quality.maxWidth
             val jpeg = if (bluetooth) minOf(quality.jpegQuality, 40) else quality.jpegQuality
             val fps = if (bluetooth) minOf(quality.fps, 4) else quality.fps
-            client.command("VIEW START $monitor $width $jpeg $fps")
+            val sharpen = if (quality.sharpen && !bluetooth) 1 else 0
+            client.command("VIEW START $monitor $width $jpeg $fps $sharpen")
         } else {
             client.command("VIEW STOP")
         }
@@ -149,56 +160,52 @@ private fun FullScreenTab(client: Remote, via: String, live: Boolean) {
 
     val status = when {
         denied -> "Screen viewing is turned off on the PC (LazyTap menu → Allow phones to view the screen)."
-        !live -> "Reconnecting…"
+        !live -> "Paused"
         frame == null && bluetooth -> "Waiting for the PC's screen… (Bluetooth is slow: use Wi-Fi for a smooth picture)"
         frame == null -> "Waiting for the PC's screen…"
-        else -> String.format(Locale.US, "%d fps · %d KB per picture", fps, (frame?.bytes ?: 0) / 1024) +
-            if (bluetooth) " · Bluetooth (use Wi-Fi for smoother)" else ""
+        else -> String.format(Locale.US, "%d fps · %d KB", fps, (frame?.bytes ?: 0) / 1024) +
+            if (bluetooth) " · Bluetooth" else ""
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
-        // Quality settings stay scrollable; primary viewing tools remain visible.
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+        // One compact toolbar, so the picture gets as much room as possible.
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                ScreenQuality.entries.forEach { q ->
-                    FilterChip(selected = quality == q, onClick = { quality = q }, label = { Text(q.label) })
-                }
-            }
+            QualityPicker(quality, onPick = { quality = it }, modifier = Modifier.weight(1f))
             val count = frame?.monitorCount ?: 1
             if (count > 1) {
-                OutlinedButton(onClick = { monitor = (monitor + 1) % count }) {
-                    LtIcon(LtSymbol.Screen, "Switch monitor", size = 18.dp)
-                    Spacer(Modifier.width(6.dp)); Text("${monitor + 1}/$count")
+                ToolbarButton(LtSymbol.Screen, "Switch monitor (${monitor + 1} of $count)", label = "${monitor + 1}/$count") {
+                    monitor = (monitor + 1) % count
                 }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = { showKeyboard = !showKeyboard }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                LtIcon(LtSymbol.Keyboard, size = 18.dp); Spacer(Modifier.width(8.dp)); Text(if (showKeyboard) "Hide keys" else "Keyboard")
+            ToolbarButton(LtSymbol.Keyboard, if (showKeyboard) "Hide keyboard" else "Show keyboard", selected = showKeyboard) {
+                showKeyboard = !showKeyboard
             }
-            FilledTonalButton(onClick = { fullScreen = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                LtIcon(LtSymbol.Expand, size = 18.dp); Spacer(Modifier.width(8.dp)); Text("Fullscreen")
-            }
+            ToolbarButton(LtSymbol.Expand, "Fullscreen", filled = true) { fullScreen = true }
         }
-        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         // ----- The picture -----
-        ScreenViewer(
-            client = client,
-            frame = frame,
-            cursor = cursor,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp)),
-        )
+        // The frame takes exactly the picture's shape (no big black bars above and below a wide PC
+        // screen on a tall phone), centred in the space available.
+        val aspect = frame?.let { it.bitmap.width.toFloat() / it.bitmap.height.coerceAtLeast(1) }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(if (aspect != null) Modifier.fillMaxWidth().aspectRatio(aspect) else Modifier.fillMaxSize()) {
+                ScreenViewer(
+                    client = client,
+                    frame = frame,
+                    cursor = cursor,
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)),
+                )
+                StatusPill(status, Modifier.align(Alignment.TopStart).padding(10.dp))
+            }
+        }
 
         if (showKeyboard) ScreenKeyboard(client)
         Text(
-            "Tap = click · Hold = right-click · Tap twice = double-click · Pinch = zoom",
+            "Tap: click · Hold: right-click · Pinch: zoom",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+            maxLines = 1,
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -211,6 +218,62 @@ private fun FullScreenTab(client: Remote, via: String, live: Boolean) {
             status = status,
             onClose = { fullScreen = false },
         )
+    }
+}
+
+/** Saver · Smooth · HD · Ultra as one segmented control. */
+@Composable
+private fun QualityPicker(selected: ScreenQuality, onPick: (ScreenQuality) -> Unit, modifier: Modifier = Modifier) {
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.height(44.dp)) {
+        Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            ScreenQuality.entries.forEach { q ->
+                val active = q == selected
+                Surface(
+                    onClick = { onPick(q) },
+                    shape = RoundedCornerShape(13.dp),
+                    color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(q.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolbarButton(
+    symbol: LtSymbol,
+    description: String,
+    label: String? = null,
+    selected: Boolean = false,
+    filled: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val container = when {
+        filled -> MaterialTheme.colorScheme.primaryContainer
+        selected -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainer
+    }
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = container,
+        modifier = Modifier.height(44.dp).widthIn(min = 44.dp).semantics { contentDescription = description }) {
+        Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+            LtIcon(symbol, size = 20.dp)
+            label?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
+        }
+    }
+}
+
+/** Small see-through label on top of the picture: frame rate, size, sharp picture. */
+@Composable
+private fun StatusPill(text: String, modifier: Modifier = Modifier) {
+    Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.55f), contentColor = Color.White, modifier = modifier) {
+        Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 2,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
 
@@ -350,6 +413,8 @@ private fun ScreenViewer(
                 bitmap = frame.bitmap.asImageBitmap(),
                 contentDescription = "Your PC's screen",
                 contentScale = ContentScale.Fit,
+                // Smooth downscaling keeps small text readable on the phone.
+                filterQuality = FilterQuality.High,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {

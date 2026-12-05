@@ -25,6 +25,8 @@ internal sealed class StateMonitor
 
     // Poll-loop bookkeeping (only touched by the loop)
     private string? _artKey;
+    private bool _hdCovers = AgentSettings.HdCovers;
+    private string? _publishedArtKey;   // guarded by _gate: which song the published artwork is for
     private string _comparable = "";
     private long _lastPositionMs;
     private long _lastPositionAt;
@@ -40,6 +42,12 @@ internal sealed class StateMonitor
     public PowerTimer SleepTimer { get; } = new();
 
     public StateMonitor() => SleepTimer.Changed += Wake;
+
+    private void SetArtLocked(byte[]? art)
+    {
+        _art = art;
+        _artId = art is null ? null : Convert.ToHexString(SHA256.HashData(art))[..12];
+    }
 
     public (int Version, string Json, string? ArtId, byte[]? Art) Snapshot()
     {
@@ -108,6 +116,13 @@ internal sealed class StateMonitor
             _brightness = level ?? 0;
         }
 
+        // Switching "Sharper album covers" on or off reloads the current cover.
+        if (AgentSettings.HdCovers != _hdCovers)
+        {
+            _hdCovers = AgentSettings.HdCovers;
+            _artKey = null;
+        }
+
         // Artwork: only re-read when the track changes.
         if (media?.ArtKey != _artKey)
         {
@@ -126,8 +141,26 @@ internal sealed class StateMonitor
             }
             lock (_gate)
             {
-                _art = art;
-                _artId = art is null ? null : Convert.ToHexString(SHA256.HashData(art))[..12];
+                _publishedArtKey = _artKey;
+                SetArtLocked(art);
+            }
+
+            // Optional: fetch a sharper cover in the background, then swap it in if the song hasn't changed.
+            if (_hdCovers && media is not null)
+            {
+                var forKey = _artKey;
+                var (title, artist, album) = (media.Title, media.Artist, media.Album);
+                _ = Task.Run(async () =>
+                {
+                    var hd = await CoverLookup.FindAsync(title, artist, album);
+                    if (hd is null) return;
+                    lock (_gate)
+                    {
+                        if (_publishedArtKey != forKey) return; // a newer song is playing now
+                        SetArtLocked(hd);
+                    }
+                    Wake();
+                });
             }
         }
 
